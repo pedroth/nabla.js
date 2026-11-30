@@ -1,0 +1,5 @@
+[
+ {
+  "input": "const samples = await IO.loadCelebrityFaces(1000);\nconst pca = PCA.new(samples, 3);\nconst pcaCoords = samples.map(sample => pca.proj(sample));\nIO.projectImages(samples, pcaCoords, { quadSize: 0.08 });\n"
+ }
+]

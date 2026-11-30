@@ -64,6 +64,10 @@
         "path": "/playground/tests/mnist_random_pca_data_proj.json"
     },
     {
+        "title": "MNIST Autoencoder bottleneck data projection",
+        "path": "/playground/tests/mnist_autoencoder_bottleneck_data_proj.json"
+    },
+    {
         "title": "Neural Point cloud SDFs",
         "path": "/playground/tests/point_cloud_sdfs.json"
     },
@@ -278,6 +282,14 @@
     {
         "title": "Celebrity faces PCA data exploration",
         "path": "/playground/tests/celebrity_faces_pca_data_exploration.json"
+    },
+    {
+        "title": "Celebrity faces PCA data projection",
+        "path": "/playground/tests/celebrity_faces_pca_data_proj.json"
+    },
+    {
+        "title": "Celebrity faces autoencoder bottleneck data projection",
+        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_data_proj.json"
     },
     {
         "title": "Celebrity faces autoencoder bottleneck exploration",

@@ -76,7 +76,10 @@ The focus is on clarity, correctness, and educational value rather than performa
     - SDF: [0,1]^3 => Distance
 - Dimensionality reduction
     - MNIST PCA
+    - MNIST autoencoder bottleneck 3D data projection
     - Celebrity faces PCA exploration (32x32 RGB images)
+    - Celebrity faces PCA 3D data projection
+    - Celebrity faces autoencoder bottleneck 3D data projection
     - Celebrity faces autoencoder bottleneck exploration
     - Graph embedding
     - Kernel PCA

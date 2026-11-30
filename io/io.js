@@ -375,8 +375,8 @@ IO.drawMNIST = function (options = {}) {
 // projections: array of vecs (each vec corresponds to a projection of an MNIST image into 3d)
 // samples and projections should have the same length
 /**
- * Projects MNIST samples into a rotatable 3D image cloud.
- * @param {Array<Float32Array>} samples - Grayscale image data, one sample per projection.
+ * Projects image samples into a rotatable 3D image cloud.
+ * @param {Array<Float32Array>} samples - Square grayscale or interleaved RGB image data (e.g. celebrity faces), one sample per projection.
  * @param {Array<Vec3|number[]>} projections - 3D position for each sample.
  * @param {object} options - Canvas and rendering options.
  * @param {number} [options.width=500] - Canvas width in pixels.
@@ -386,18 +386,23 @@ IO.drawMNIST = function (options = {}) {
  * @param {number} [options.lowResFactor=2] - Downsampling factor while interacting.
  * @returns {object} Canvas visualization with `render` and `toVisual` methods.
  */
-IO.projectMNIST = function (samples, projections, options = {}) {
+IO.projectImages = function (samples, projections, options = {}) {
     const { width = 500, height = 500, quadSize = 0.06, scale = 1, lowResFactor = 2 } = options;
     if (samples.length !== projections.length) {
         throw new Error("samples and projections must have the same length");
     }
     const points = (projections.toArray?.() ?? projections).map(p => p.toArray?.() ?? p);
-    const side = Math.sqrt(samples[0].length);
+    // grayscale samples are side*side long, RGB samples are interleaved and side*side*3 long
+    const grayside = Math.sqrt(samples[0].length);
+    const channels = Number.isInteger(grayside) ? 1 : 3;
+    const side = channels === 1 ? grayside : Math.sqrt(samples[0].length / 3);
+    if (!Number.isInteger(side)) throw new Error("samples must be square grayscale or RGB images");
 
     const textures = samples.map(sample => {
         return Canvas.ofSize(side, side).map((x, y) => {
-            const value = sample[(side - 1 - y) * side + x];
-            return Color.ofRGB(value, value, value);
+            const i = (side - 1 - y) * side + x;
+            if (channels === 1) return Color.ofRGB(sample[i], sample[i], sample[i]);
+            return Color.ofRGB(sample[3 * i], sample[3 * i + 1], sample[3 * i + 2]);
         });
     });
 
