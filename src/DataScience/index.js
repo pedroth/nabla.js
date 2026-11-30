@@ -8,7 +8,6 @@ function squaredError(prediction, target) {
 }
 
 function createTarget(model) {
-    console.log("Creating target for model:", model);
     const names = new Set(model.vars.map(variable => variable.name));
     const dimension = model.type === Symbolic.TYPES.vector ? model.dim : 1;
     const components = [];

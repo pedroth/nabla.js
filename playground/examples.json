@@ -28,12 +28,20 @@
         "path": "/playground/tests/mnist_neural_generator.json"
     },
     {
+        "title": "Celebrity Faces Neural Generator",
+        "path": "/playground/tests/celebrity_faces_neural_generator.json"
+    },
+    {
         "title": "MNIST Kernel Generator",
         "path": "/playground/tests/mnist_kernel_generator.json"
     },
     {
         "title": "MNIST Neural Interpolation",
         "path": "/playground/tests/mnist_neural_interpolation.json"
+    },
+    {
+        "title": "Celebrity Faces Neural Interpolation",
+        "path": "/playground/tests/celebrity_faces_neural_interpolation.json"
     },
     {
         "title": "MNIST Kernel Interpolation",
