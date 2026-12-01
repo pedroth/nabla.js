@@ -17,27 +17,32 @@ const { vec } = NMath;
  *
  * Step (Muller et al. 2007), for a time step dt:
  *   v <- v + dt * externalForcesFn(id, x, v);  p <- x + dt * v
- *   repeat `iterations` times: project every edge to its rest length, then push points above the floor
+ *   repeat `iterations` times: project every edge to its rest length, then apply collisionResponseFn to every vertex
  *   v <- (p - x) / dt;  x <- p
  *
- * The forces are defined by the caller (gravity, springs, wind, ...). The function is read on every
- * step, so it may close over state that changes between steps (a dragged vertex, for example).
+ * Forces and collisions are defined by the caller. Both functions are read on every step, so they
+ * may close over state that changes between steps (a dragged vertex, for example).
  *
  * @param {Graph} graph
  * @param {Object} options
  * @param {number} [options.iterations=10] constraint projection passes per step
  * @param {(id: string, position: number[], velocity: number[]) => number[]|vec|null|undefined} [options.externalForcesFn]
  *   acceleration of a vertex (unit mass) given its id, position and velocity; no force by default
- * @param {number|null} [options.floor=0] height of the floor plane z = floor, null disables collision
+ * @param {(id: string, position: number[]) => number[]|vec|null|undefined} [options.collisionResponseFn]
+ *   inequality constraint solved together with the edges: given a vertex id and its predicted position, returns the
+ *   position pushed out of the obstacle, or null/undefined when there is no contact; no collisions by default
  * @param {number} [options.damping=0] fraction of the velocity removed per step, in [0, 1)
  */
 const PBD = {};
 
 PBD.new = function (graph, options = {}) {
     if (!graph || typeof graph.getVertices !== "function") throw new Error("Graph is required");
-    const { iterations = 10, externalForcesFn = () => null, floor = 0, damping = 0 } = options;
+    const { iterations = 10, externalForcesFn = () => null, collisionResponseFn = null, damping = 0 } = options;
     if (!Number.isInteger(iterations) || iterations < 0) throw new Error("iterations must be a non-negative integer");
     if (typeof externalForcesFn !== "function") throw new Error("externalForcesFn must be a function");
+    if (collisionResponseFn !== null && typeof collisionResponseFn !== "function") {
+        throw new Error("collisionResponseFn must be a function");
+    }
     if (!(damping >= 0 && damping < 1)) throw new Error("damping must be in [0, 1)");
 
     const vertices = graph.getVertices();
@@ -108,8 +113,12 @@ PBD.new = function (graph, options = {}) {
                 p[b + 1] -= s * dy;
                 p[b + 2] -= s * dz;
             }
-            if (floor !== null) {
-                for (let k = 2; k < 3 * n; k += 3) if (p[k] < floor) p[k] = floor;
+            if (collisionResponseFn !== null) {
+                for (let i = 0; i < n; i++) {
+                    const response = collisionResponseFn(ids[i], [p[3 * i], p[3 * i + 1], p[3 * i + 2]]);
+                    if (response === null || response === undefined) continue;
+                    p.set(toArray3(response), 3 * i);
+                }
             }
         }
         const keep = 1 - damping;

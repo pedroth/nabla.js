@@ -14,6 +14,8 @@ const square = () => {
 };
 
 const gravity = () => [0, 0, -1];
+// vertices stay above z = radius(id)
+const floorAt = radius => (id, [x, y, z]) => (z < radius(id) ? [x, y, radius(id)] : null);
 
 test("merges duplicated undirected edges and does not mutate the graph", () => {
     const graph = square();
@@ -26,7 +28,7 @@ test("merges duplicated undirected edges and does not mutate the graph", () => {
 });
 
 test("has no force unless externalForcesFn defines one", () => {
-    const pbd = PBD.new(square(), { floor: null });
+    const pbd = PBD.new(square());
     for (let i = 0; i < 30; i++) pbd.update(1 / 60);
 
     expect(pbd.getPosition(2).toArray()).toEqual([1, 1, 1]);
@@ -51,7 +53,7 @@ test("passes id, position and velocity to externalForcesFn, so a hook law can be
         seen.push(position);
         return position.map((p, k) => stiffness * (target[k] - p) - damping * velocity[k]);
     };
-    const pbd = PBD.new(square(), { iterations: 20, floor: null, externalForcesFn: pull });
+    const pbd = PBD.new(square(), { iterations: 20, externalForcesFn: pull });
     for (let i = 0; i < 120; i++) pbd.update(1 / 60);
 
     expect(seen[0]).toEqual([0, 0, 1]);
@@ -59,8 +61,8 @@ test("passes id, position and velocity to externalForcesFn, so a hook law can be
     expect(pbd.stats().maxEdgeError).toBeLessThan(1e-2);
 });
 
-test("stops at the floor and stays finite", () => {
-    const pbd = PBD.new(square(), { iterations: 20, floor: 0, externalForcesFn: gravity });
+test("stops at the collision response and stays finite", () => {
+    const pbd = PBD.new(square(), { iterations: 20, collisionResponseFn: floorAt(() => 0), externalForcesFn: gravity });
     for (let i = 0; i < 600; i++) pbd.update(1 / 60);
 
     const { minZ, maxZ, maxEdgeError } = pbd.stats();
@@ -68,6 +70,20 @@ test("stops at the floor and stays finite", () => {
     expect(minZ).toBeCloseTo(0, 6);
     expect(maxZ).toBeLessThan(1);
     expect(maxEdgeError).toBeLessThan(1e-3);
+});
+
+test("collisionResponseFn sees the vertex id, so each vertex can have its own radius", () => {
+    const radius = id => (id === "0" ? 0.5 : 0);
+    const pbd = PBD.new(square(), { iterations: 30, collisionResponseFn: floorAt(radius), externalForcesFn: gravity });
+    for (let i = 0; i < 600; i++) pbd.update(1 / 60);
+
+    expect(pbd.getPosition(0).toArray()[2]).toBeGreaterThanOrEqual(0.5 - 1e-9);
+    expect(pbd.getPosition(2).toArray()[2]).toBeGreaterThanOrEqual(-1e-9);
+    expect(pbd.stats().maxEdgeError).toBeLessThan(1e-2);
+});
+
+test("rejects a collisionResponseFn that is not a function", () => {
+    expect(() => PBD.new(square(), { collisionResponseFn: 0 })).toThrow();
 });
 
 test("reset restores the initial state", () => {

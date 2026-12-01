@@ -791,6 +791,8 @@ IO.raster = function (points, faces, options = {}) {
     } = options;
     const lightDir = Vec3(...(lightDirOption?.toArray?.() ?? lightDirOption)).normalize();
     const state = { triangles: [], colors: [], color };
+    let view = null; // center and scale of the last paint, to go between mesh and rendered coordinates
+    let sky = null; // rendered sky of the last camera position
     const canvas = Canvas.ofSize(width, height);
     const camera = new Camera().orbit(5, 0, 0);
 
@@ -818,18 +820,31 @@ IO.raster = function (points, faces, options = {}) {
     };
     update(points, faces);
 
-    const renderSkyBox = ray => {
-        const dir = ray.dir;
-        const horizon = Color.ofRGB(0.5, 0.7, 1.0);
-        const zenith = Color.ofRGB(0.1, 0.2, 0.4);
-        const blend = Math.pow(Math.max(0, dir.z), 0.5);
-        const sky = horizon.scale(1 - blend).add(zenith.scale(blend));
-        const sunDot = dir.dot(lightDir);
-        const sunColor = Color.ofRGB(1.0, 0.8, 0.5);
-        const sun = sunColor
-            .scale(Math.pow(Math.max(0, sunDot), 200) * 2)
-            .add(sunColor.scale(Math.pow(Math.max(0, sunDot), 5) * 0.5));
-        return sky.add(sun);
+    // Writes the sky straight into the image: it depends on the ray direction only, so it avoids the
+    // per-pixel ray and color objects of camera.rayMap, which dominated the cost of moving the camera
+    const fillSky = () => {
+        const { width: w, height: h, image } = canvas;
+        const [b0, b1, b2] = camera.basis;
+        const d = camera.distanceToPlane;
+        const light = [lightDir.x, lightDir.y, lightDir.z];
+        for (let i = 0; i < h; i++) {
+            const v = (h - 1 - i) / h - 0.5;
+            for (let j = 0; j < w; j++) {
+                const u = j / w - 0.5;
+                const dx = b0.x * u + b1.x * v + b2.x * d;
+                const dy = b0.y * u + b1.y * v + b2.y * d;
+                const dz = b0.z * u + b1.z * v + b2.z * d;
+                const invLength = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
+                const blend = Math.sqrt(Math.max(0, dz * invLength));
+                const sunDot = Math.max(0, (dx * light[0] + dy * light[1] + dz * light[2]) * invLength);
+                const sun = (sunDot > 0.9 ? Math.pow(sunDot, 200) * 2 : 0) + Math.pow(sunDot, 5) * 0.5;
+                const k = 4 * (i * w + j);
+                image[k] = 0.5 * (1 - blend) + 0.1 * blend + sun;
+                image[k + 1] = 0.7 * (1 - blend) + 0.2 * blend + 0.8 * sun;
+                image[k + 2] = 1.0 * (1 - blend) + 0.4 * blend + 0.5 * sun;
+                image[k + 3] = 1;
+            }
+        }
     };
 
     const paint = () => {
@@ -840,6 +855,7 @@ IO.raster = function (points, faces, options = {}) {
         const maxExtent = Math.max(...box.diagonal.toArray()) || 1;
         const center = box.center;
         const scale = 2 / maxExtent;
+        view = { center, scale };
         const scene = new NaiveScene();
         scene.addList(state.triangles.map((triangle, index) => {
             const [p0, p1, p2] = triangle.map(point => point.sub(center).scale(scale));
@@ -857,7 +873,14 @@ IO.raster = function (points, faces, options = {}) {
                 .colors(c0, c1, c2)
                 .build();
         }));
-        camera.rayMap(renderSkyBox).to(canvas);
+        // the sky only depends on the camera, so it is rendered once per camera position
+        const skyKey = camera.position.toArray().join(",");
+        if (sky?.key === skyKey) {
+            canvas.image.set(sky.image);
+        } else {
+            fillSky();
+            sky = { key: skyKey, image: canvas.image.slice() };
+        }
         return camera
             .raster(scene, { cullBackFaces: true, clearScreen: false })
             .to(canvas)
@@ -866,15 +889,33 @@ IO.raster = function (points, faces, options = {}) {
 
     let mousedown = false;
     let mouse = Vec2();
-    canvas.onMouseDown((x, y) => {
+    // camera moves can arrive faster than the screen refreshes, and a running loop paints as well: one paint per frame is enough
+    let paintRequested = false;
+    const requestPaint = () => {
+        if (paintRequested) return;
+        paintRequested = true;
+        requestAnimationFrame(() => {
+            paintRequested = false;
+            paint();
+        });
+    };
+    const pointDrag = createPointDrag(canvas, camera, {
+        getView: () => view,
+        toPlot: (points, { center, scale }) => points.map(point => point.sub(center).scale(scale)),
+        fromPlot: (point, { center, scale }) => point.scale(1 / scale).add(center),
+    });
+    canvas.onMouseDown((x, y, event) => {
+        if (pointDrag.down(x, y, event)) return;
         mousedown = true;
         mouse = Vec2(x, y);
     });
-    canvas.onMouseUp(() => {
+    canvas.onMouseUp((x, y, event) => {
+        pointDrag.up(event);
         mousedown = false;
         mouse = Vec2();
     });
     canvas.onMouseMove((x, y) => {
+        if (pointDrag.move(x, y)) return;
         const newMouse = Vec2(x, y);
         if (!mousedown || newMouse.equals(mouse)) return;
         const [dx, dy] = newMouse.sub(mouse).toArray();
@@ -884,18 +925,35 @@ IO.raster = function (points, faces, options = {}) {
             -2 * Math.PI * (dy / canvas.height)
         )));
         mouse = newMouse;
-        paint();
+        requestPaint();
     });
     canvas.onMouseWheel(e => {
         e.preventDefault();
         camera.orbit(sphereCoords => sphereCoords.add(Vec3(e.deltaY * 0.001, 0, 0)));
-        paint();
+        requestPaint();
     });
 
     return {
         update,
         canvas,
         render: paint,
+        /**
+         * Registers callbacks to drag points with the right mouse button; the left button still orbits the camera.
+         * A right press picks the closest of the points given by `handlers.points`, which may be any points
+         * (skeleton nodes, for example), not only mesh vertices.
+         * @param {object} handlers - Pointer callbacks.
+         * @param {Function} handlers.points - `() => [[x, y, z], ...]`, the points that can be picked, in mesh coordinates.
+         * @param {Function} [handlers.onStart] - `({index, point}) => void | false`, called on pick; return false to ignore it.
+         * @param {Function} [handlers.onMove] - `({index, point}) => void`, called while dragging with the mesh coordinates under the cursor, on the plane through the picked point facing the camera.
+         * @param {Function} [handlers.onEnd] - `({index}) => void`, called when the button is released or the cursor leaves the canvas.
+         * @param {number} [handlers.pickRadius=15] - Maximum distance in pixels between the cursor and the picked point.
+         * @returns {object} The plot.
+         */
+        onPointDrag(handlers) {
+            if (typeof handlers?.points !== "function") throw new Error("onPointDrag needs a points function");
+            pointDrag.set(handlers);
+            return this;
+        },
         toVisual: () => ({ type: "canvas", value: () => paint() }),
     };
 };
@@ -1805,6 +1863,83 @@ function denormalizePoint(point, box, aspect) {
     return point.scale(extent.toArray()[0] / 2).add(box.center);
 }
 
+/**
+ * Right-button point dragging shared by the 3D plots: a right press picks the closest point (in pixels)
+ * and, while held, the cursor is followed on the plane through that point that faces the camera.
+ * @param {Canvas} canvas - Canvas that receives the mouse events.
+ * @param {Camera} camera - Camera of the plot.
+ * @param {object} space - Relation between the original and the rendered coordinates.
+ * @param {Function} space.getView - Returns the normalization used by the last paint, or null before the first paint.
+ * @param {Function} space.toPlot - `(points, view) => points` from original to plot coordinates.
+ * @param {Function} space.fromPlot - `(point, view) => point` from plot to original coordinates.
+ * @param {Function} [space.defaultPoints] - Points to pick when the handlers do not provide `points`.
+ * @returns {{set: Function, down: Function, move: Function, up: Function}} Handlers to forward the canvas events to.
+ */
+function createPointDrag(canvas, camera, { getView, toPlot, fromPlot, defaultPoints }) {
+    let handlers = null;
+    let drag = null;
+
+    const currentPoints = () => (handlers.points ?? defaultPoints)().map(point => Vec3(...(point?.toArray?.() ?? point)));
+
+    const pick = (x, y, points, view) => {
+        let best = null;
+        toPlot(points, view).forEach((point, index) => {
+            const cameraPoint = camera.toCameraCoord(point);
+            if (cameraPoint.z <= 0) return;
+            const px = (camera.distanceToPlane * cameraPoint.x / cameraPoint.z + 0.5) * canvas.width;
+            const py = (camera.distanceToPlane * cameraPoint.y / cameraPoint.z + 0.5) * canvas.height;
+            const distance = Math.hypot(px - x, py - y);
+            if (distance <= handlers.pickRadius && (best === null || distance < best.distance)) {
+                best = { index, distance };
+            }
+        });
+        return best;
+    };
+
+    const target = (x, y) => {
+        const view = getView();
+        const anchor = toPlot([currentPoints()[drag.index]], view)[0];
+        const normal = camera.basis[2];
+        const dir = camera.rayFromImage(canvas.width, canvas.height)(x, y).dir;
+        const t = anchor.sub(camera.position).dot(normal) / dir.dot(normal);
+        return fromPlot(camera.position.add(dir.scale(t)), view).toArray();
+    };
+
+    const end = () => {
+        if (!drag) return;
+        const { index } = drag;
+        drag = null;
+        handlers.onEnd?.({ index });
+    };
+
+    return {
+        set: next => {
+            handlers = { pickRadius: 15, ...next };
+            canvas.DOM?.addEventListener("contextmenu", event => event.preventDefault());
+            canvas.DOM?.addEventListener("mouseleave", end);
+        },
+        // true when the press belongs to the drag, so the camera must not orbit
+        down: (x, y, event) => {
+            if (!handlers || event?.button !== 2) return false;
+            const view = getView();
+            const hit = view ? pick(x, y, currentPoints(), view) : null;
+            if (hit) {
+                const point = currentPoints()[hit.index].toArray();
+                if (handlers.onStart?.({ index: hit.index, point }) !== false) drag = { index: hit.index };
+            }
+            return true;
+        },
+        move: (x, y) => {
+            if (!drag) return false;
+            handlers.onMove?.({ index: drag.index, point: target(x, y) });
+            return true;
+        },
+        up: event => {
+            if (drag && event?.button === 2) end();
+        },
+    };
+}
+
 function normalizationExtent(box, aspect) {
     if (aspect === "fit") return box.diagonal.map(x => x || 1);
     const maxExtent = Math.max(...box.diagonal.toArray()) || 1;
@@ -1995,68 +2130,28 @@ function plot3d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
     const camera = new Camera().orbit(5, 0, 0);
     let mousedown = false;
     let mouse = Vec2();
-    let view = null; // bounding box and aspect of the last paint, to go between plot and original coordinates
-    let pointDrag = null; // callbacks registered with onPointDrag
-    let drag = null; // { index } of the point being dragged
-
-    // Closest point of the base layer to the pixel (x, y), within `pickRadius` pixels
-    const pickPoint = (x, y) => {
-        if (!view) return null;
-        const normalized = normalizePoints(base.layer.points, view.box, aspect);
-        let best = null;
-        normalized.forEach((point, index) => {
-            const cameraPoint = camera.toCameraCoord(point);
-            if (cameraPoint.z <= 0) return;
-            const px = (camera.distanceToPlane * cameraPoint.x / cameraPoint.z + 0.5) * canvas.width;
-            const py = (camera.distanceToPlane * cameraPoint.y / cameraPoint.z + 0.5) * canvas.height;
-            const distance = Math.hypot(px - x, py - y);
-            if (distance <= pointDrag.pickRadius && (best === null || distance < best.distance)) {
-                best = { index, distance };
-            }
-        });
-        return best;
-    };
-
-    // Original coordinates of the pixel (x, y) on the plane through the dragged point facing the camera
-    const dragTarget = (x, y) => {
-        const anchor = normalizePoints([base.layer.points[drag.index]], view.box, aspect)[0];
-        const normal = camera.basis[2];
-        const dir = camera.rayFromImage(canvas.width, canvas.height)(x, y).dir;
-        const t = anchor.sub(camera.position).dot(normal) / dir.dot(normal);
-        return denormalizePoint(camera.position.add(dir.scale(t)), view.box, aspect).toArray();
-    };
-
-    const endDrag = () => {
-        if (!drag) return;
-        const { index } = drag;
-        drag = null;
-        pointDrag.onEnd?.({ index });
-    };
+    let view = null; // bounding box of the last paint, to go between plot and original coordinates
+    const pointDrag = createPointDrag(canvas, camera, {
+        getView: () => view,
+        toPlot: (points, { box }) => normalizePoints(points, box, aspect),
+        fromPlot: (point, { box }) => denormalizePoint(point, box, aspect),
+        defaultPoints: () => base.layer.points,
+    });
 
     canvas.onMouseDown((x, y, event) => {
-        if (pointDrag && event?.button === 2) {
-            const hit = pickPoint(x, y);
-            if (hit) {
-                const point = base.layer.points[hit.index].toArray();
-                if (pointDrag.onStart?.({ index: hit.index, point }) !== false) drag = { index: hit.index };
-            }
-            return;
-        }
+        if (pointDrag.down(x, y, event)) return;
         mousedown = true;
         mouse = Vec2(x, y);
     });
 
     canvas.onMouseUp((x, y, event) => {
-        if (drag && event?.button === 2) endDrag();
+        pointDrag.up(event);
         mousedown = false;
         mouse = Vec2();
     });
 
     canvas.onMouseMove((x, y) => {
-        if (drag) {
-            pointDrag.onMove?.({ index: drag.index, point: dragTarget(x, y) });
-            return;
-        }
+        if (pointDrag.move(x, y)) return;
         const newMouse = Vec2(x, y);
         if (!mousedown || newMouse.equals(mouse)) {
             return;
@@ -2142,9 +2237,7 @@ function plot3d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
          * @returns {object} The plot.
          */
         onPointDrag(handlers = {}) {
-            pointDrag = { pickRadius: 15, ...handlers };
-            canvas.DOM?.addEventListener("contextmenu", event => event.preventDefault());
-            canvas.DOM?.addEventListener("mouseleave", endDrag);
+            pointDrag.set(handlers);
             return this;
         },
         scene: scene
