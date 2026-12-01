@@ -535,7 +535,7 @@ IO.UI = function (...children) {
  * @param {"fit"|"equal"} [options.aspect] - "fit" stretches each axis to fill the canvas, "equal" keeps proportions. Defaults to "fit" in 2D and "equal" in 3D.
  * @param {Function} [options.background] - For 2D plots, maps an original-coordinate `[x, y]` to an RGB triplet or Color.
  * @param {number} [options.backgroundSampleSize=1] - Side length in pixels of each 2D background sample block.
- * @returns {object} Interactive plot with point and line layer-update methods.
+ * @returns {object} Interactive plot with point and line layer-update methods. 3D plots also have `onPointDrag` to drag points with the right mouse button.
  */
 IO.plotPointCloud = function (points, options = {}) {
     if (points instanceof NArray) {
@@ -1792,6 +1792,19 @@ function normalizePoints(points, box, aspect) {
     return points.map(v => v.sub(center).scale(2 / extent.toArray()[0]));
 }
 
+/**
+ * Inverse of normalizePoints for a single point.
+ * @param {Vec} point - Point in normalized coordinates.
+ * @param {Box} box - Bounding box used to normalize.
+ * @param {"fit"|"equal"} aspect - Same aspect used to normalize.
+ * @returns {Vec} Point in the original coordinates.
+ */
+function denormalizePoint(point, box, aspect) {
+    const extent = normalizationExtent(box, aspect);
+    if (aspect === "fit") return point.mul(extent).scale(0.5).add(box.center);
+    return point.scale(extent.toArray()[0] / 2).add(box.center);
+}
+
 function normalizationExtent(box, aspect) {
     if (aspect === "fit") return box.diagonal.map(x => x || 1);
     const maxExtent = Math.max(...box.diagonal.toArray()) || 1;
@@ -1982,17 +1995,68 @@ function plot3d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
     const camera = new Camera().orbit(5, 0, 0);
     let mousedown = false;
     let mouse = Vec2();
-    canvas.onMouseDown((x, y) => {
+    let view = null; // bounding box and aspect of the last paint, to go between plot and original coordinates
+    let pointDrag = null; // callbacks registered with onPointDrag
+    let drag = null; // { index } of the point being dragged
+
+    // Closest point of the base layer to the pixel (x, y), within `pickRadius` pixels
+    const pickPoint = (x, y) => {
+        if (!view) return null;
+        const normalized = normalizePoints(base.layer.points, view.box, aspect);
+        let best = null;
+        normalized.forEach((point, index) => {
+            const cameraPoint = camera.toCameraCoord(point);
+            if (cameraPoint.z <= 0) return;
+            const px = (camera.distanceToPlane * cameraPoint.x / cameraPoint.z + 0.5) * canvas.width;
+            const py = (camera.distanceToPlane * cameraPoint.y / cameraPoint.z + 0.5) * canvas.height;
+            const distance = Math.hypot(px - x, py - y);
+            if (distance <= pointDrag.pickRadius && (best === null || distance < best.distance)) {
+                best = { index, distance };
+            }
+        });
+        return best;
+    };
+
+    // Original coordinates of the pixel (x, y) on the plane through the dragged point facing the camera
+    const dragTarget = (x, y) => {
+        const anchor = normalizePoints([base.layer.points[drag.index]], view.box, aspect)[0];
+        const normal = camera.basis[2];
+        const dir = camera.rayFromImage(canvas.width, canvas.height)(x, y).dir;
+        const t = anchor.sub(camera.position).dot(normal) / dir.dot(normal);
+        return denormalizePoint(camera.position.add(dir.scale(t)), view.box, aspect).toArray();
+    };
+
+    const endDrag = () => {
+        if (!drag) return;
+        const { index } = drag;
+        drag = null;
+        pointDrag.onEnd?.({ index });
+    };
+
+    canvas.onMouseDown((x, y, event) => {
+        if (pointDrag && event?.button === 2) {
+            const hit = pickPoint(x, y);
+            if (hit) {
+                const point = base.layer.points[hit.index].toArray();
+                if (pointDrag.onStart?.({ index: hit.index, point }) !== false) drag = { index: hit.index };
+            }
+            return;
+        }
         mousedown = true;
         mouse = Vec2(x, y);
     });
 
-    canvas.onMouseUp(() => {
+    canvas.onMouseUp((x, y, event) => {
+        if (drag && event?.button === 2) endDrag();
         mousedown = false;
         mouse = Vec2();
     });
 
     canvas.onMouseMove((x, y) => {
+        if (drag) {
+            pointDrag.onMove?.({ index: drag.index, point: dragTarget(x, y) });
+            return;
+        }
         const newMouse = Vec2(x, y);
         if (!mousedown || newMouse.equals(mouse)) {
             return;
@@ -2024,6 +2088,7 @@ function plot3d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
             box = box.add(new Box(renderedScene.points[i].sub(vec_radius), renderedScene.points[i].add(vec_radius)));
         }
         box = addLineBounds(box, lineLayers);
+        view = { box };
         const normalizedSceneVecs = normalizePoints(renderedScene.points, box, aspect);
         const sceneObj = new NaiveScene();
         renderLineLayers(sceneObj, lineLayers, box, aspect);
@@ -2064,6 +2129,23 @@ function plot3d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
         render: paint,
         toVisual: () => {
             return { type: "canvas", value: () => paint() };
+        },
+        /**
+         * Registers callbacks to drag points of the base layer with the right mouse button; the left
+         * button still orbits the camera. A right press picks the closest point (in pixels) and the
+         * point is then followed on the plane through it that faces the camera.
+         * @param {object} handlers - Pointer callbacks.
+         * @param {Function} [handlers.onStart] - `({index, point}) => void | false`, called on pick with the point's original coordinates; return false to ignore the pick.
+         * @param {Function} [handlers.onMove] - `({index, point}) => void`, called while dragging with the original coordinates under the cursor.
+         * @param {Function} [handlers.onEnd] - `({index}) => void`, called when the button is released or the cursor leaves the canvas.
+         * @param {number} [handlers.pickRadius=15] - Maximum distance in pixels between the cursor and the picked point.
+         * @returns {object} The plot.
+         */
+        onPointDrag(handlers = {}) {
+            pointDrag = { pickRadius: 15, ...handlers };
+            canvas.DOM?.addEventListener("contextmenu", event => event.preventDefault());
+            canvas.DOM?.addEventListener("mouseleave", endDrag);
+            return this;
         },
         scene: scene
     };
