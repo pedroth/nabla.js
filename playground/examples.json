@@ -148,6 +148,10 @@
         "path": "/playground/tests/point_cloud_tangent_point_repulsion.json"
     },
     {
+        "title": "Mesh circular coordinates",
+        "path": "/playground/tests/mesh_circular_coordinates.json"
+    },
+    {
         "title": "Soft body simulation",
         "path": "/playground/tests/soft_body_simulation.json"
     },

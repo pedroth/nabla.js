@@ -1,0 +1,118 @@
+import { expect, test } from "bun:test";
+import { Mesh } from "./index.js";
+import { NMath } from "../NMath/index.js";
+
+const { vec } = NMath;
+
+const tetrahedron = () => Mesh.new(
+    [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
+    [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
+);
+
+// torus of nu x nv vertices
+const torus = (nu = 12, nv = 8) => {
+    const vertices = [];
+    for (let i = 0; i < nu; i++) {
+        for (let j = 0; j < nv; j++) {
+            const u = (2 * Math.PI * i) / nu;
+            const v = (2 * Math.PI * j) / nv;
+            vertices.push([(2 + Math.cos(v)) * Math.cos(u), (2 + Math.cos(v)) * Math.sin(u), Math.sin(v)]);
+        }
+    }
+    const id = (i, j) => (i % nu) * nv + (j % nv);
+    const faces = [];
+    for (let i = 0; i < nu; i++) {
+        for (let j = 0; j < nv; j++) {
+            faces.push([id(i, j), id(i + 1, j), id(i + 1, j + 1)], [id(i, j), id(i + 1, j + 1), id(i, j + 1)]);
+        }
+    }
+    return Mesh.new(vertices, faces);
+};
+
+const random = size => vec.fromArray(Array.from({ length: size }, () => Math.random() - 0.5));
+
+test("topology of a tetrahedron", () => {
+    const mesh = tetrahedron();
+
+    expect([mesh.vertexCount, mesh.edgeCount, mesh.faceCount]).toEqual([4, 6, 4]);
+    expect(mesh.eulerCharacteristic()).toBe(2);
+    expect(mesh.edgeFaces.every(faces => faces.length === 2)).toBe(true);
+    expect(mesh.vertexEdges.every(edges => edges.length === 3)).toBe(true);
+    expect(mesh.edgeVertices[mesh.edgeIndex(2, 1)]).toEqual([1, 2]);
+});
+
+test("rejects non-manifold edges", () => {
+    const vertices = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]];
+    expect(() => Mesh.new(vertices, [[0, 1, 2], [0, 1, 3], [0, 1, 4]])).toThrow("non-manifold edge");
+});
+
+test("Hodge stars are positive and star0 adds up to the surface area", () => {
+    const mesh = tetrahedron();
+    const area = Array.from(mesh.star2, x => 1 / x).reduce((sum, x) => sum + x, 0);
+
+    expect(area).toBeCloseTo(3 / 2 + Math.sqrt(3) / 2, 10);
+    expect(mesh.star0.reduce((sum, x) => sum + x, 0)).toBeCloseTo(area, 10);
+    expect([...mesh.star1].every(x => x > 0)).toBe(true);
+});
+
+test("d1 d0 = 0, delta1 delta2 = 0 and L1 is self adjoint and positive semidefinite", () => {
+    const mesh = torus();
+    const [a, b] = [random(mesh.edgeCount), random(mesh.edgeCount)];
+
+    expect(mesh.d1(mesh.d0(random(mesh.vertexCount))).length()).toBeLessThan(1e-12);
+    expect(mesh.delta1(mesh.delta2(random(mesh.faceCount))).length()).toBeLessThan(1e-9);
+    expect(mesh.dot1(mesh.laplacian1Form(a), b)).toBeCloseTo(mesh.dot1(a, mesh.laplacian1Form(b)), 6);
+    expect(mesh.dot1(mesh.laplacian1Form(a), a)).toBeGreaterThan(0);
+});
+
+test("the harmonic forms of a torus are two closed and coclosed forms", () => {
+    const mesh = torus();
+    const { harmonic, eigenvalues } = mesh.harmonicBasis({ count: 3 });
+
+    expect(harmonic).toHaveLength(2);
+    expect(eigenvalues[2]).toBeGreaterThan(1e-2);
+    harmonic.forEach(form => {
+        expect(mesh.d1(form).length()).toBeLessThan(1e-3);
+        expect(mesh.delta1(form).length()).toBeLessThan(1e-3);
+        expect(mesh.dot1(form, form)).toBeCloseTo(1, 6);
+    });
+});
+
+test("the number of harmonic forms is found even when it exceeds the initial count", () => {
+    const { harmonic, eigenvalues } = torus().harmonicBasis({ count: 1 });
+
+    expect(harmonic).toHaveLength(2);
+    expect(eigenvalues).toHaveLength(3);
+    expect(eigenvalues[2]).toBeGreaterThan(1e-2);
+});
+
+test("a sphere has no harmonic forms", () => {
+    expect(tetrahedron().harmonicBasis({ count: 2 }).harmonic).toHaveLength(0);
+});
+
+test("integrating an exact form recovers the function up to a constant", () => {
+    const mesh = torus();
+    const f = random(mesh.vertexCount);
+    const { theta, residuals } = mesh.integrate(mesh.d0(f), 3);
+
+    theta.forEach((value, i) => expect(value).toBeCloseTo(f.components[i] - f.components[3], 10));
+    expect(Math.max(...residuals.map(Math.abs))).toBeLessThan(1e-10);
+});
+
+test("a harmonic form of a torus is not exact: some edges outside the tree have a non-zero mismatch", () => {
+    const mesh = torus();
+    const { harmonic } = mesh.harmonicBasis({ count: 3 });
+    const { residuals } = mesh.integrate(harmonic[0]);
+
+    expect(Math.max(...residuals.map(Math.abs))).toBeGreaterThan(1e-2);
+});
+
+test("strength of a 1-form is its pointwise size and adds up to its energy", () => {
+    const mesh = torus();
+    const omega = random(mesh.edgeCount);
+    const strength = mesh.strength(omega);
+
+    expect(strength.every(x => x >= 0)).toBe(true);
+    expect(strength.reduce((sum, x, v) => sum + x * x * mesh.star0[v], 0)).toBeCloseTo(mesh.dot1(omega, omega), 8);
+    expect(mesh.strength(omega.scale(3))[0]).toBeCloseTo(3 * strength[0], 10);
+});

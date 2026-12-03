@@ -24,4 +24,5 @@ export * from "./HKmeans/index.js";
 export * from "./KernelRegression/index.js";
 export * from "./OptimalTransport/index.js";
 export * from "./PBD/index.js";
+export * from "./Mesh/index.js";
 
