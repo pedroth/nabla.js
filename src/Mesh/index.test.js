@@ -1,8 +1,21 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "fs";
 import { Mesh } from "./index.js";
 import { NMath } from "../NMath/index.js";
 
 const { vec } = NMath;
+
+// genus 2 surface of the assets, which has two holes
+const twoTorus = () => {
+    const vertices = [];
+    const faces = [];
+    readFileSync(new URL("../../assets/2torus.obj", import.meta.url), "utf8").split("\n").forEach(line => {
+        const [type, ...values] = line.trim().split(/\s+/);
+        if (type === "v") vertices.push(values.slice(0, 3).map(Number));
+        if (type === "f") faces.push(values.map(x => Number.parseInt(x) - 1));
+    });
+    return Mesh.new(vertices, faces);
+};
 
 const tetrahedron = () => Mesh.new(
     [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
@@ -93,6 +106,41 @@ test("the number of harmonic forms is twice the genus, 2 - the Euler characteris
 
 test("a sphere has no harmonic forms", () => {
     expect(tetrahedron().harmonicBasis().harmonic).toHaveLength(0);
+});
+
+test("localizing the harmonic forms of the 2-torus puts a pair of forms around each hole", () => {
+    const mesh = twoTorus();
+    const { harmonic } = mesh.harmonicBasis();
+    const forms = mesh.localizeForms(harmonic);
+    // share of the energy of a form on the side x < 0 of the surface, where one of the two holes is
+    const leftShare = form => {
+        const strength = mesh.strength(form);
+        const energy = strength.map((x, v) => x * x * mesh.star0[v]);
+        return energy.reduce((sum, x, v) => sum + (mesh.vertices[v][0] < 0 ? x : 0), 0) / energy.reduce((sum, x) => sum + x, 0);
+    };
+
+    expect(mesh.eulerCharacteristic()).toBe(-2);
+    expect(forms).toHaveLength(4);
+    forms.forEach((form, i) => {
+        expect(mesh.d1(form).length()).toBeLessThan(1e-5);
+        expect(mesh.delta1(form).length()).toBeLessThan(1e-5);
+        forms.forEach((other, j) => expect(mesh.dot1(form, other)).toBeCloseTo(i === j ? 1 : 0, 8));
+    });
+    // ordered along the axis of the holes: two forms on the left hole, then two on the right one
+    [0, 1].forEach(i => expect(leftShare(forms[i])).toBeGreaterThan(0.9));
+    [2, 3].forEach(i => expect(leftShare(forms[i])).toBeLessThan(0.1));
+}, 120000);
+
+test("localizing keeps the forms of a torus orthonormal, closed and coclosed", () => {
+    const mesh = torus();
+    const forms = mesh.localizeForms(mesh.harmonicBasis().harmonic);
+
+    expect(forms).toHaveLength(2);
+    forms.forEach((form, i) => {
+        expect(mesh.d1(form).length()).toBeLessThan(1e-3);
+        expect(mesh.delta1(form).length()).toBeLessThan(1e-3);
+        forms.forEach((other, j) => expect(mesh.dot1(form, other)).toBeCloseTo(i === j ? 1 : 0, 6));
+    });
 });
 
 test("harmonic forms need a closed surface", () => {

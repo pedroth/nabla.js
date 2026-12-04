@@ -1,6 +1,6 @@
 import { NMath } from "../NMath/index.js";
 
-const { vec, smat } = NMath;
+const { vec, mat, smat } = NMath;
 
 //========================================================================================
 /*                                                                                      *
@@ -268,17 +268,57 @@ Mesh.new = function (vertices, faces) {
     };
 
     /**
-     * Circular coordinates from the harmonic 1-forms: the integral of each form, wrapped to [0, 1).
+     * Rotates the harmonic forms among themselves so that each one lives around one handle.
+     * The eigen solver returns an arbitrary orthonormal basis of the harmonic forms, in which every form is a mix of all
+     * the handles. A rotation keeps the forms harmonic and orthonormal, and the one that is wanted is the one that
+     * diagonalizes the energy weighted by a function f that changes between the handles: with
+     * Q[j, k] = sum over edges of star1 f omega_j omega_k (the matrix of f projected on the harmonic forms), the
+     * eigenvectors of the small symmetric matrix Q are combinations of the forms whose energy is concentrated around
+     * a single value of f, as the eigenvectors of a projected position operator are. The two forms of a handle (around
+     * the hole and through it) share their location, so each handle gives a pair with similar eigenvalues.
+     * @param {vec[]} forms orthonormal harmonic forms
+     * @param {Object} options
+     * @param {number[]|Float64Array} [options.f] a value for every vertex, by default the coordinate along the longest
+     *   principal axis of the vertices, which separates the handles when they are spread along it
+     * @returns {vec[]} the rotated forms, ordered by the value of f around which they live (increasing)
+     */
+    ans.localizeForms = (forms, options = {}) => {
+        const h = forms.length;
+        if (h < 2) return forms;
+        let { f } = options;
+        if (!f) {
+            const mean = [0, 1, 2].map(d => positions.reduce((sum, p) => sum + p[d], 0) / n);
+            const covariance = mat(
+                [0, 1, 2].flatMap(a => [0, 1, 2].map(b => positions.reduce((sum, p) => sum + (p[a] - mean[a]) * (p[b] - mean[b]), 0) / n)),
+                [3, 3]
+            );
+            // principal axis of the vertices positions
+            const axis = covariance.eigen({ k: 1 }).eigenvectors[0].components;
+            // project the vertices onto the principal axis to get f
+            f = positions.map(p => p.reduce((sum, x, d) => sum + (x - mean[d]) * axis[d], 0));
+        }
+        // f on the edges, shifted to be non negative so that Q is positive semidefinite
+        const onEdges = edgeVertices.map(([tail, head]) => (f[tail] + f[head]) / 2);
+        const lowest = Math.min(...onEdges);
+        const Q = forms.flatMap(a => forms.map(b => onEdges.reduce((sum, x, e) => sum + star1[e] * (x - lowest) * a.components[e] * b.components[e], 0)));
+        const { eigenvalues, eigenvectors } = mat(Q, [h, h]).eigen({ k: h, maxIterations: 10000, tolerance: 1e-12 });
+        const order = eigenvalues.map((_, i) => i).sort((i, j) => eigenvalues[i] - eigenvalues[j]);
+        return order.map(i => forms.reduce((sum, form, j) => sum.add(form.scale(eigenvectors[i].components[j])), vec.zero(edgeCount)));
+    };
+
+    /**
+     * Circular coordinates from the harmonic 1-forms, localized around the handles: the integral of each form, wrapped to [0, 1).
      * @param {Object} options same as harmonicBasis, plus `root`
      */
     ans.circularCoordinates = (options = {}) => {
         const { root = 0, ...basisOptions } = options;
         const { eigenvalues, harmonic } = ans.harmonicBasis(basisOptions);
-        const wrap = x => x - Math.floor(x);
+        const forms = ans.localizeForms(harmonic);
+        const wrap = x => x;
         return {
             eigenvalues,
-            forms: harmonic,
-            coordinates: harmonic.map(form => Float64Array.from(ans.integrate(form, root).theta, wrap)),
+            forms,
+            coordinates: forms.map(form => Float64Array.from(ans.integrate(form, root).theta, wrap)),
         };
     };
 
