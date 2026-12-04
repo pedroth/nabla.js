@@ -176,98 +176,60 @@ Mesh.new = function (vertices, faces) {
     };
 
     /**
-     * Smallest eigenvectors of the Laplacian on 1-forms L1 = d0 delta1 + delta2 d1.
-     * The harmonic 1-forms are its kernel, so they are the eigenvectors whose eigenvalue is (numerically) zero;
-     * their number is not given, it is found as the number of eigenvalues below `harmonicTolerance`.
+     * Harmonic 1-forms: the kernel of the Laplacian on 1-forms L1 = d0 delta1 + delta2 d1, that is the eigenvectors
+     * with the lowest eigenvalue (zero). Their number is twice the genus: chi = 2 - 2g, so there are 2 - chi of them.
+     * That holds for a closed connected orientable surface, anything else throws.
      *
      * L1 is symmetric for the star1 inner product only. S = star1^1/2 L1 star1^-1/2 = A1^T A1 + A2^T A2, with
      * A1 = star0^-1/2 B1 star1^1/2 and A2 = star2^1/2 B2^T star1^-1/2, is a symmetric matrix with the same eigenvalues,
      * and x = star1^-1/2 y maps its eigenvectors y back to forms.
-     *
-     * The spectrum of S spans several orders of magnitude, so descending on the Rayleigh quotient does not converge
-     * to the kernel. Instead the largest eigenvectors of (S + shift I)^-1 are computed, which are the smallest of S
-     * (eigenvalue 1/(lambda + shift)); every product is a solve with smat. The kernel is separated from the rest of
-     * the spectrum by a factor (lambda1 + shift) / shift, so few products are needed.
+     * The lowest eigenvectors of S are found with smat.eigen. S is badly conditioned, so it is scaled by the inverse
+     * square root of its diagonal on both sides, K = D S D: S y = 0 exactly when K z = 0 with y = D z, so the kernel is
+     * the same and the descent converges. The kernel vectors are orthonormalized for the star1 inner product.
      *
      * @param {Object} options
-     * @param {number} [options.count=3] how many of the smallest eigenpairs to compute first; if all of them are harmonic, one more is computed at a time until a non-harmonic eigenvalue confirms that no harmonic form is missing
-     * @param {number} [options.shift] below the smallest non-zero eigenvalue, 1 / area of the surface by default
-     * @param {number} [options.harmonicTolerance=shift] eigenvalues below this are harmonic
-     * @param {number} [options.maxIterations=10] power iterations per eigenvector
-     * @param {number} [options.tolerance=1e-5] relative eigenpair residual
-     * @param {number} [options.solverIterations=10000] iterations of smat.solve per solve
-     * @param {number} [options.solverTolerance=1e-5] relative residual of the solves
-     * @param {number} [options.solverMomentum=0.995] momentum of smat.solve, a high value is needed for the stiff system
-     * @returns {{eigenvalues: number[], forms: vec[], harmonic: vec[], harmonicEigenvalues: number[]}}
-     *   eigenvalues ascending; forms are unit length for the star1 inner product
+     * @param {number} [options.maxIterations=30000] iterations per eigenvector
+     * @param {number} [options.tolerance=1e-9] eigenpair residual
+     * @param {number} [options.momentum=0.99] momentum of the descent
+     * @returns {{eigenvalues: number[], harmonic: vec[]}} the Rayleigh quotient (about zero) of each harmonic form,
+     *   and the forms, which are orthonormal for the star1 inner product
      */
     ans.harmonicBasis = (options = {}) => {
-        const totalArea = area.reduce((sum, a) => sum + a, 0);
-        const {
-            count = 3,
-            shift = 1 / totalArea,
-            harmonicTolerance = shift,
-            maxIterations = 10,
-            tolerance = 1e-5,
-            solverIterations = 10000,
-            solverTolerance = 1e-5,
-            solverMomentum = 0.995,
-        } = options;
-        // x = star1^-1/2 y maps an eigenvector y of the symmetric matrix back to a form
-        const star1InverseSqrt = vec.fromArray(Array.from(star1, x => 1 / Math.sqrt(x)));
-        // S = A1^T A1 + A2^T A2 assembled from the contributions of every vertex and every face, the sparse product
-        // of smat is too slow for this size
-        // A1[v, e] = +-sqrt(star1[e] / star0[v]) and A2^T[e, f] = +-sqrt(star2[f] / star1[e]), with the signs of B1 and B2
+        const { maxIterations = 30000, tolerance = 1e-9, momentum = 0.99 } = options;
+        if (edgeFaces.some(faces => faces.length !== 2)) throw new Error("harmonic forms need a closed surface");
+        const count = Math.max(0, 2 - ans.eulerCharacteristic());
+        if (count === 0) return { eigenvalues: [], harmonic: [] };
+        // S assembled from the contribution of every vertex (A1^T A1) and every face (A2 A2^T), the sparse product of
+        // smat is too slow for this size
         const entries = new Map();
-        const accumulate = (i, j, x) => entries.set(i * edgeCount + j, (entries.get(i * edgeCount + j) ?? 0) + x);
-        const gram = (edges, weights) => edges.forEach((i, a) => edges.forEach((j, b) => accumulate(i, j, weights[a] * weights[b])));
+        const gram = (edges, weights) => edges.forEach((i, a) => edges.forEach((j, b) => {
+            entries.set(i * edgeCount + j, (entries.get(i * edgeCount + j) ?? 0) + weights[a] * weights[b]);
+        }));
         for (let v = 0; v < n; v++) {
             gram(vertexEdges[v], vertexEdges[v].map(e => (edgeVertices[e][1] === v ? 1 : -1) * Math.sqrt(star1[e] / star0[v])));
         }
         for (let f = 0; f < m; f++) {
             gram(faceEdges[f], faceEdges[f].map((e, k) => faceSigns[f][k] * Math.sqrt(star2[f] / star1[e])));
         }
-        // the Jacobi preconditioner is baked into the matrix: with D the diagonal of S + shift I, the system
-        // (S + shift I) x = b becomes K z = D^-1/2 b with K = D^-1/2 (S + shift I) D^-1/2 and x = D^-1/2 z,
-        // which is what makes the gradient solver of smat converge
-        const scaling = vec.fromArray(Array.from({ length: edgeCount }, (_, e) => 1 / Math.sqrt((entries.get(e * edgeCount + e) ?? 0) + shift)));
+        const scaling = vec.fromArray(Array.from({ length: edgeCount }, (_, e) => 1 / Math.sqrt(entries.get(e * edgeCount + e))));
         const scaled = smat.builder(edgeCount, edgeCount);
         entries.forEach((x, key) => {
             const i = Math.floor(key / edgeCount);
             const j = key % edgeCount;
-            scaled.set(i, j, (x + (i === j ? shift : 0)) * scaling.components[i] * scaling.components[j]);
+            scaled.set(i, j, x * scaling.components[i] * scaling.components[j]);
         });
-        const K = scaled.build();
-        const solve = b => {
-            const rhs = scaling.mul(b);
-            const z = K.solve(rhs, { maxIterations: solverIterations, tolerance: solverTolerance * rhs.length(), momentum: solverMomentum });
-            return scaling.mul(z);
-        };
-        // an empty sparse matrix of the right shape that only provides the eigen solver, the inverse is applied matrix free
-        const inverse = smat.builder(edgeCount, edgeCount).build();
-        // the eigenvectors found so far are removed from the result, so a later call continues with the next ones
-        const found = [];
-        inverse.prodVec = b => found.reduce((z, { vector }) => z.sub(vector.scale(z.dot(vector))), solve(b));
-        // the number of harmonic forms is unknown: keep computing until a non-harmonic eigenvalue shows up
-        let batch = Math.min(count, edgeCount);
-        while (batch > 0) {
-            const { eigenvalues: inverseValues, eigenvectors } = inverse.eigen({
-                k: batch,
-                maxIterations,
-                tolerance: tolerance / shift,
-            });
-            inverseValues.forEach((value, i) => found.push({ vector: eigenvectors[i], eigenvalue: 1 / value - shift }));
-            batch = found.every(({ eigenvalue }) => eigenvalue < harmonicTolerance) ? Math.min(1, edgeCount - found.length) : 0;
-        }
-        found.sort((a, b) => a.eigenvalue - b.eigenvalue);
-        const eigenvalues = found.map(({ eigenvalue }) => eigenvalue);
-        const forms = found.map(({ vector }) => vector.mul(star1InverseSqrt));
-        const harmonicCount = eigenvalues.filter(value => value < harmonicTolerance).length;
+        const { eigenvectors } = scaled.build().eigen({ maxFirst: false, k: count, maxIterations, tolerance, momentum });
+        // y = D z is a kernel vector of S, Gram-Schmidt makes the basis orthonormal, and x = star1^-1/2 y is the form
+        const star1InverseSqrt = vec.fromArray(Array.from(star1, x => 1 / Math.sqrt(x)));
+        const kernel = [];
+        eigenvectors.forEach(z => {
+            const y = kernel.reduce((sum, other) => sum.sub(other.scale(other.dot(sum))), z.mul(scaling));
+            kernel.push(y.normalize());
+        });
+        const harmonic = kernel.map(y => y.mul(star1InverseSqrt));
         return {
-            eigenvalues,
-            forms,
-            harmonic: forms.slice(0, harmonicCount),
-            harmonicEigenvalues: eigenvalues.slice(0, harmonicCount),
+            eigenvalues: harmonic.map(form => ans.dot1(ans.laplacian1Form(form), form)),
+            harmonic,
         };
     };
 

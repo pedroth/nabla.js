@@ -65,29 +65,40 @@ test("d1 d0 = 0, delta1 delta2 = 0 and L1 is self adjoint and positive semidefin
     expect(mesh.dot1(mesh.laplacian1Form(a), a)).toBeGreaterThan(0);
 });
 
-test("the harmonic forms of a torus are two closed and coclosed forms", () => {
+test("the harmonic forms of a torus are two orthonormal closed and coclosed forms", () => {
     const mesh = torus();
-    const { harmonic, eigenvalues } = mesh.harmonicBasis({ count: 3 });
+    const { harmonic, eigenvalues } = mesh.harmonicBasis();
 
     expect(harmonic).toHaveLength(2);
-    expect(eigenvalues[2]).toBeGreaterThan(1e-2);
-    harmonic.forEach(form => {
+    harmonic.forEach((form, i) => {
+        expect(eigenvalues[i]).toBeLessThan(1e-6);
         expect(mesh.d1(form).length()).toBeLessThan(1e-3);
         expect(mesh.delta1(form).length()).toBeLessThan(1e-3);
-        expect(mesh.dot1(form, form)).toBeCloseTo(1, 6);
+        harmonic.forEach((other, j) => expect(mesh.dot1(form, other)).toBeCloseTo(i === j ? 1 : 0, 6));
     });
 });
 
-test("the number of harmonic forms is found even when it exceeds the initial count", () => {
-    const { harmonic, eigenvalues } = torus().harmonicBasis({ count: 1 });
+test("the number of harmonic forms is twice the genus, 2 - the Euler characteristic", () => {
+    const octahedron = Mesh.new(
+        [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]],
+        [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]
+    );
+    const bigTorus = torus(16, 10);
 
-    expect(harmonic).toHaveLength(2);
-    expect(eigenvalues).toHaveLength(3);
-    expect(eigenvalues[2]).toBeGreaterThan(1e-2);
+    expect(octahedron.eulerCharacteristic()).toBe(2);
+    expect(octahedron.harmonicBasis().harmonic).toHaveLength(0);
+    expect(bigTorus.eulerCharacteristic()).toBe(0);
+    expect(bigTorus.harmonicBasis().harmonic).toHaveLength(2);
 });
 
 test("a sphere has no harmonic forms", () => {
-    expect(tetrahedron().harmonicBasis({ count: 2 }).harmonic).toHaveLength(0);
+    expect(tetrahedron().harmonicBasis().harmonic).toHaveLength(0);
+});
+
+test("harmonic forms need a closed surface", () => {
+    const open = Mesh.new([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]]);
+
+    expect(() => open.harmonicBasis()).toThrow("closed surface");
 });
 
 test("integrating an exact form recovers the function up to a constant", () => {
@@ -101,7 +112,7 @@ test("integrating an exact form recovers the function up to a constant", () => {
 
 test("a harmonic form of a torus is not exact: some edges outside the tree have a non-zero mismatch", () => {
     const mesh = torus();
-    const { harmonic } = mesh.harmonicBasis({ count: 3 });
+    const { harmonic } = mesh.harmonicBasis();
     const { residuals } = mesh.integrate(harmonic[0]);
 
     expect(Math.max(...residuals.map(Math.abs))).toBeGreaterThan(1e-2);
