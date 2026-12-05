@@ -156,6 +156,14 @@
         "path": "/playground/tests/mesh_parameterization.json"
     },
     {
+        "title": "Mesh cut and harmonic parameterization",
+        "path": "/playground/tests/mesh_parameterization_II.json"
+    },
+    {
+        "title": "Mesh circular cut and harmonic parameterization",
+        "path": "/playground/tests/mesh_parameterization_III.json"
+    },
+    {
         "title": "Mesh subdivision",
         "path": "/playground/tests/mesh_subdivision.json"
     },

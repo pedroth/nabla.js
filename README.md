@@ -100,7 +100,9 @@ The focus is on clarity, correctness, and educational value rather than performa
         - Global surface space parameterization
     - Curvature flow
 - Discrete exterior calculus(?)
-    - Mesh spectral parameterization: color vertices with a checker pattern in spectral coordinates
+    - Mesh spectral parameterization: checker texture in the coordinates of the lowest eigenfunctions of the DEC Laplacian
+    - Mesh cut and harmonic parameterization: cut a sphere along a tree into a disk, and map the disk to the plane with the harmonic map
+    - Mesh circular cut: cut a surface with handles into a disk along the level sets of its circular coordinates, and map it with the harmonic map
     - Mesh subdivision: split each triangle into four and project onto a sphere in the playground
     - Laplacian eigen functions on meshes
     - Mesh compression

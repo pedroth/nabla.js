@@ -5,22 +5,41 @@ import { NMath } from "../NMath/index.js";
 
 const { vec } = NMath;
 
-// genus 2 surface of the assets, which has two holes
-const twoTorus = () => {
+// mesh of the assets: genus 2 surface (two holes), genus 3 surface
+const asset = name => {
     const vertices = [];
     const faces = [];
-    readFileSync(new URL("../../assets/2torus.obj", import.meta.url), "utf8").split("\n").forEach(line => {
+    readFileSync(new URL(`../../assets/${name}.obj`, import.meta.url), "utf8").split("\n").forEach(line => {
         const [type, ...values] = line.trim().split(/\s+/);
         if (type === "v") vertices.push(values.slice(0, 3).map(Number));
         if (type === "f") faces.push(values.map(x => Number.parseInt(x) - 1));
     });
     return Mesh.new(vertices, faces);
 };
+const twoTorus = () => asset("2torus");
 
 const tetrahedron = () => Mesh.new(
     [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]],
     [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]]
 );
+
+// tetrahedron on the unit sphere, subdivided and projected back to the sphere
+const sphere = (levels = 3) => {
+    let mesh = Mesh.new(
+        [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]].map(p => vec(...p).normalize().toArray()),
+        [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]
+    );
+    for (let level = 0; level < levels; level++) {
+        const refined = mesh.subdivide();
+        mesh = Mesh.new(refined.vertices.map(p => vec(...p).normalize().toArray()), refined.faces);
+    }
+    return mesh;
+};
+
+// the triangles of a map to the plane have the same orientation if none of them is flipped
+const orientations = (uv, faces) => new Set(faces.map(([a, b, c]) =>
+    Math.sign((uv[b][0] - uv[a][0]) * (uv[c][1] - uv[a][1]) - (uv[b][1] - uv[a][1]) * (uv[c][0] - uv[a][0]))
+));
 
 // torus of nu x nv vertices
 const torus = (nu = 12, nv = 8) => {
@@ -75,6 +94,100 @@ test("subdivision shares edge midpoints, preserves winding and leaves the input 
     expect(mesh.vertices).toEqual(originalVertices);
     expect(mesh.faces).toEqual(originalFaces);
     expect(mesh.subdivide().subdivide().faceCount).toBe(32);
+});
+
+test("spectral parameterization of a sphere gives eigenfunctions of the DEC Laplacian with eigenvalue about 2", () => {
+    // the Laplacian eigenvalue of the l = 1 harmonics of the unit sphere is 2
+    const mesh = sphere();
+    const { eigenvalues, eigenfunctions } = mesh.spectralParam({ k: 2 });
+    const mass = (f, g) => f.components.reduce((sum, x, v) => sum + x * g.components[v] * mesh.star0[v], 0);
+
+    eigenfunctions.forEach((f, i) => {
+        expect(Math.abs(eigenvalues[i] - 2)).toBeLessThan(0.1);
+        // the Rayleigh quotient of delta1 d0 with the operators of the mesh is the eigenvalue
+        expect(mass(f, mesh.delta1(mesh.d0(f)))).toBeCloseTo(eigenvalues[i], 6);
+        expect(mass(f, vec.fromArray(new Array(mesh.vertexCount).fill(1)))).toBeCloseTo(0, 4);
+        eigenfunctions.forEach((g, j) => expect(mass(f, g)).toBeCloseTo(i === j ? 1 : 0, 4));
+    });
+});
+
+test("spectral parameterization needs a connected mesh and a valid k", () => {
+    const twoTetrahedra = Mesh.new(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [5, 0, 0], [6, 0, 0], [5, 1, 0], [5, 0, 1]],
+        [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3], [4, 6, 5], [4, 5, 7], [4, 7, 6], [5, 6, 7]]
+    );
+
+    expect(() => twoTetrahedra.spectralParam()).toThrow("connected");
+    expect(() => tetrahedron().spectralParam({ k: 0 })).toThrow("k must be");
+});
+
+test("cutting a sphere along a tree gives a disk, and its harmonic map has no flipped triangle", () => {
+    const mesh = sphere();
+    const originalVertices = mesh.vertices.map(p => [...p]);
+    const { mesh: disk, origin } = mesh.cut(mesh.treeCut(4));
+    const uv = disk.harmonicParam();
+    const boundary = new Set(disk.edgeFaces.flatMap((faces, e) => (faces.length === 1 ? disk.edgeVertices[e] : [])));
+
+    expect(mesh.vertices).toEqual(originalVertices);
+    expect(disk.eulerCharacteristic()).toBe(1);
+    expect(disk.faceCount).toBe(mesh.faceCount);
+    expect(disk.vertices).toEqual(origin.map(v => mesh.vertices[v]));
+    expect(orientations(uv, disk.faces).size).toBe(1);
+    expect(orientations(uv, disk.faces).has(0)).toBe(false);
+    uv.forEach((p, v) => {
+        if (boundary.has(v)) expect(Math.hypot(...p)).toBeCloseTo(1, 10);
+        else expect(Math.hypot(...p)).toBeLessThan(1);
+    });
+    // harmonic: the weighted sum of the differences with the neighbors, star1 (u_v - u_w), vanishes at the interior vertices
+    disk.vertexEdges.forEach((edges, v) => {
+        if (boundary.has(v)) return;
+        [0, 1].forEach(c => {
+            const residual = edges.reduce((sum, e) => sum + disk.star1[e] * (uv[v][c] - uv[disk.edgeVertices[e].find(w => w !== v)][c]), 0);
+            expect(Math.abs(residual)).toBeLessThan(1e-6);
+        });
+    });
+});
+
+test("harmonic parameterization needs a disk", () => {
+    expect(() => sphere(1).harmonicParam()).toThrow("disk");
+    expect(() => torus().harmonicParam()).toThrow("disk");
+});
+
+test("circular cut of a torus: the isocurves of its two integral coordinates cut it into a disk", () => {
+    const mesh = torus();
+    const { coordinates } = mesh.integralCoordinates();
+    // the regular grid has the values k / 12 at its vertices: the isocurves must not go through them
+    const disk = mesh.circularCut(coordinates, 0.3);
+    const uv = disk.harmonicParam();
+
+    expect(coordinates).toHaveLength(2);
+    // continuous circle valued functions: the values at the ends of an edge are close on the circle
+    coordinates.forEach(coordinate => mesh.edgeVertices.forEach(([a, b]) => {
+        const d = Math.abs(coordinate[a] - coordinate[b]);
+        expect(Math.min(d, 1 - d)).toBeLessThan(0.3);
+    }));
+    expect(disk.eulerCharacteristic()).toBe(1);
+    expect(disk.faceCount).toBeGreaterThan(mesh.faceCount);
+    expect(orientations(uv, disk.faces).size).toBe(1);
+    expect(orientations(uv, disk.faces).has(0)).toBe(false);
+});
+
+test("circular cut of a genus 3 surface joins the parts that its isocurves separate", () => {
+    const mesh = asset("pretzel");
+    const disk = mesh.circularCut(mesh.integralCoordinates().coordinates);
+    const uv = disk.harmonicParam();
+
+    expect(disk.eulerCharacteristic()).toBe(1);
+    expect(orientations(uv, disk.faces).size).toBe(1);
+    expect(orientations(uv, disk.faces).has(0)).toBe(false);
+}, 120000);
+
+test("circular cut of a genus 0 mesh is a tree cut", () => {
+    const mesh = sphere();
+    const disk = mesh.circularCut(mesh.integralCoordinates().coordinates);
+
+    expect(disk.eulerCharacteristic()).toBe(1);
+    expect(disk.faceCount).toBe(mesh.faceCount);
 });
 
 test("rejects non-manifold edges", () => {
