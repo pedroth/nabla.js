@@ -152,6 +152,14 @@
         "path": "/playground/tests/mesh_circular_coordinates.json"
     },
     {
+        "title": "Mesh spectral parameterization",
+        "path": "/playground/tests/mesh_parameterization.json"
+    },
+    {
+        "title": "Mesh subdivision",
+        "path": "/playground/tests/mesh_subdivision.json"
+    },
+    {
         "title": "Soft body simulation",
         "path": "/playground/tests/soft_body_simulation.json"
     },

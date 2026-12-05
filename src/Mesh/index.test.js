@@ -54,6 +54,29 @@ test("topology of a tetrahedron", () => {
     expect(mesh.edgeVertices[mesh.edgeIndex(2, 1)]).toEqual([1, 2]);
 });
 
+test("subdivision shares edge midpoints, preserves winding and leaves the input unchanged", () => {
+    const mesh = Mesh.new(
+        [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0]],
+        [[0, 1, 2], [1, 3, 2]]
+    );
+    const originalVertices = mesh.vertices.map(p => [...p]);
+    const originalFaces = mesh.faces.map(face => [...face]);
+    const refined = mesh.subdivide();
+
+    expect([refined.vertexCount, refined.edgeCount, refined.faceCount]).toEqual([9, 16, 8]);
+    expect(refined.vertices[mesh.vertexCount + mesh.edgeIndex(1, 2)]).toEqual([0.5, 0.5, 0]);
+    expect(refined.edgeFaces.filter(faces => faces.length === 1)).toHaveLength(8);
+    refined.faces.forEach(face => {
+        const [a, b, c] = face.map(i => refined.vertices[i]);
+        expect((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])).toBeGreaterThan(0);
+    });
+    refined.vertices[0][0] = 7;
+    refined.faces[0][0] = 7;
+    expect(mesh.vertices).toEqual(originalVertices);
+    expect(mesh.faces).toEqual(originalFaces);
+    expect(mesh.subdivide().subdivide().faceCount).toBe(32);
+});
+
 test("rejects non-manifold edges", () => {
     const vertices = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1]];
     expect(() => Mesh.new(vertices, [[0, 1, 2], [0, 1, 3], [0, 1, 4]])).toThrow("non-manifold edge");

@@ -100,6 +100,8 @@ The focus is on clarity, correctness, and educational value rather than performa
         - Global surface space parameterization
     - Curvature flow
 - Discrete exterior calculus(?)
+    - Mesh spectral parameterization: color vertices with a checker pattern in spectral coordinates
+    - Mesh subdivision: split each triangle into four and project onto a sphere in the playground
     - Laplacian eigen functions on meshes
     - Mesh compression
     - Mesh resampling

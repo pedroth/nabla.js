@@ -770,13 +770,30 @@ IO.raytrace = function (points, faces, options = {}) {
 };
 
 /**
+ * Creates a texture by evaluating a function on a regular grid of the unit square.
+ * @param {number} width - Texture width in pixels.
+ * @param {number} height - Texture height in pixels.
+ * @param {Function} fn - `(u, v) => Color | [r, g, b]` for texture coordinates u, v in [0, 1).
+ * @returns {Canvas} Texture to use in {@link IO.raster}.
+ */
+IO.texture = function (width, height, fn) {
+    return Canvas.ofSize(width, height).map((x, y) => {
+        const value = fn(x / width, y / height);
+        return value instanceof Color ? value : Color.ofRGB(...value);
+    });
+};
+
+/**
  * Rasterizes a triangle mesh with tela.js over a sky background, shading each face by its normal and the light direction.
+ * With a texture, the color is looked up per pixel from the interpolated texture coordinates and the face shading is not applied.
  * @param {Array|NArray} points - Vertex coordinates as `[[x, y, z], ...]`.
  * @param {Array} faces - Triangles as vertex-index triples `[[i, j, k], ...]` or OBJ faces `{vertices: [i, j, k]}`.
  * @param {object} options - Canvas, color and lighting settings.
  * @param {number} [options.width=500] - Canvas width in pixels.
  * @param {number} [options.height=500] - Canvas height in pixels.
  * @param {Color|number[]|Array} [options.color=[0.5, 0.5, 0.5]] - One color for all triangles, one per triangle, or three per triangle.
+ * @param {Canvas} [options.texture] - Texture, see {@link IO.texture}. Needs `texCoords`.
+ * @param {number[][]} [options.texCoords] - A `[u, v]` texture coordinate for each vertex, in [0, 1].
  * @param {number[]} [options.lightDir=[0.7, 0.3, 0.5]] - Direction towards the light.
  * @param {number} [options.ambient=0.15] - Minimum light intensity.
  * @returns {object} Plot with update, render, and toVisual methods.
@@ -786,11 +803,13 @@ IO.raster = function (points, faces, options = {}) {
         width = 500,
         height = 500,
         color = [0.5, 0.5, 0.5],
+        texture,
+        texCoords,
         lightDir: lightDirOption = [0.7, 0.3, 0.5],
         ambient = 0.15,
     } = options;
     const lightDir = Vec3(...(lightDirOption?.toArray?.() ?? lightDirOption)).normalize();
-    const state = { triangles: [], colors: [], color };
+    const state = { triangles: [], colors: [], color, texture, texCoords, faceTexCoords: [] };
     let view = null; // center and scale of the last paint, to go between mesh and rendered coordinates
     let sky = null; // rendered sky of the last camera position
     const canvas = Canvas.ofSize(width, height);
@@ -801,6 +820,8 @@ IO.raster = function (points, faces, options = {}) {
      * @param {Array|NArray} nextPoints - Vertex coordinates.
      * @param {Array} [nextFaces] - Replacement faces; keeps the previous faces if omitted.
      * @param {object} [nextOptions] - Optional replacement `color`.
+     * @param {Canvas} [nextOptions.texture] - Replacement texture.
+     * @param {number[][]} [nextOptions.texCoords] - Replacement texture coordinates, one `[u, v]` per vertex.
      */
     const update = (nextPoints, nextFaces = state.faces, nextOptions = {}) => {
         const vertices = (nextPoints?.toArray?.() ?? nextPoints)
@@ -813,9 +834,18 @@ IO.raster = function (points, faces, options = {}) {
             }
         }
         const nextColor = nextOptions.color ?? state.color;
+        const nextTexture = nextOptions.texture ?? state.texture;
+        const nextTexCoords = nextOptions.texCoords ?? state.texCoords;
+        if (nextTexture && nextTexCoords?.length !== vertices.length) {
+            throw new Error("A texture needs one texture coordinate for each vertex");
+        }
+        const uvs = nextTexture ? nextTexCoords.map(([u, v]) => Vec2(u, v)) : [];
         state.triangles = indices.map(face => face.map(i => vertices[i]));
+        state.faceTexCoords = nextTexture ? indices.map(face => face.map(i => uvs[i])) : [];
         state.colors = getTriangleColors(nextColor, indices.length);
         state.color = nextColor;
+        state.texture = nextTexture;
+        state.texCoords = nextTexCoords;
         state.faces = nextFaces;
     };
     update(points, faces);
@@ -871,6 +901,8 @@ IO.raster = function (points, faces, options = {}) {
             return Triangle.builder()
                 .positions(p0, p1, p2)
                 .colors(c0, c1, c2)
+                .texCoords(...(state.faceTexCoords[index] ?? []))
+                .texture(state.texture)
                 .build();
         }));
         // the sky only depends on the camera, so it is rendered once per camera position
@@ -882,7 +914,7 @@ IO.raster = function (points, faces, options = {}) {
             sky = { key: skyKey, image: canvas.image.slice() };
         }
         return camera
-            .raster(scene, { cullBackFaces: true, clearScreen: false })
+            .raster(scene, { cullBackFaces: true, clearScreen: false, perspectiveCorrect: Boolean(state.texture) })
             .to(canvas)
             .paint();
     };

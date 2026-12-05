@@ -152,6 +152,22 @@ Mesh.new = function (vertices, faces) {
     ans.eulerCharacteristic = () => n - edgeCount + m;
     ans.edgeIndex = (i, j) => edgeIndex.get(Math.min(i, j) * n + Math.max(i, j));
 
+    /**
+     * Splits each triangle into four, sharing one midpoint per edge.
+     * The original mesh is not modified and the new faces retain its winding.
+     * @returns {object} A new mesh.
+     */
+    ans.subdivide = () => {
+        const midpoints = edgeVertices.map(([a, b]) =>
+            vec.fromArray(positions[a]).add(vec.fromArray(positions[b])).scale(0.5).toArray()
+        );
+        const refinedFaces = triangles.flatMap(([a, b, c], f) => {
+            const [ab, bc, ca] = faceEdges[f].map(e => n + e);
+            return [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]];
+        });
+        return Mesh.new([...positions, ...midpoints], refinedFaces);
+    };
+
     // d0: vertex values to edges, d1: edge values to faces
     ans.d0 = f => B1.dotVec(f);
     ans.d1 = omega => B2.dotVec(omega);
