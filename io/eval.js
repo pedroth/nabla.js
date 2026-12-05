@@ -112,6 +112,26 @@ async function renderControl(control) {
             .event("click", () => options.onClick?.());
         return button.build();
     }
+    if (control.type === "toggle") {
+        const options = control.value();
+        const labels = [options.left ?? "", options.right ?? ""].map(text => DOM.of("span").addClass("ui-toggle-label").inner(text));
+        const highlight = checked => labels.forEach((label, i) => label.map(element => element.classList.toggle("active", checked === (i === 1))));
+        const checkbox = DOM.of("input")
+            .attr("type", "checkbox")
+            .attr("role", "switch")
+            .attr("aria-label", options.title ?? `${options.left ?? ""} / ${options.right ?? ""}`)
+            .addClass("ui-toggle-input")
+            .map(element => { element.checked = Boolean(options.value); })
+            .event("change", event => {
+                highlight(event.target.checked);
+                options.onChange?.(event.target.checked);
+            });
+        highlight(Boolean(options.value));
+        return DOM.of("label")
+            .addClass("ui-toggle")
+            .appendChild(labels[0], checkbox, DOM.of("span").addClass("ui-toggle-track"), labels[1])
+            .build();
+    }
     if (control.type === "group") {
         const group = DOM.of("div").addClass("ui-group");
         for (const childControl of control.value()) {

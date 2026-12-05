@@ -192,6 +192,57 @@ Mesh.new = function (vertices, faces) {
     };
 
     /**
+     * Spectral parameterization: the lowest eigenfunctions of the Laplacian on vertices L0 = delta1 d0 = star0^-1 B1 star1 B1^T,
+     * without the constant one, so that vertex i gets the coordinates (f_1[i], ..., f_k[i]).
+     * L0 is symmetric for the star0 inner product only. S = star0^1/2 L0 star0^-1/2 = A^T A, with A = star1^1/2 B1^T star0^-1/2,
+     * has the same eigenvalues, and f = star0^-1/2 y maps its eigenvectors y back to functions on the vertices.
+     * The lowest k + 1 eigenvectors of S are found with smat.eigen, the first one is the constant function (eigenvalue 0,
+     * the mesh must be connected) and is dropped. The functions are orthonormal for the star0 inner product.
+     *
+     * @param {Object} options
+     * @param {number} [options.k=2] number of non constant eigenfunctions
+     * @param {number} [options.maxIterations=30000] iterations per eigenvector
+     * @param {number} [options.tolerance=1e-9] eigenpair residual
+     * @param {number} [options.momentum=0.99] momentum of the descent
+     * @returns {{eigenvalues: number[], eigenfunctions: vec[]}} the eigenvalues in increasing order and their eigenfunctions
+     */
+    ans.spectralParam = (options = {}) => {
+        const { k = 2, maxIterations = 30000, tolerance = 1e-9, momentum = 0.99 } = options;
+        if (!Number.isInteger(k) || k < 1 || k + 1 > n) throw new Error("k must be an integer between 1 and the number of vertices - 1");
+        const reached = new Uint8Array(n);
+        const stack = [0];
+        reached[0] = 1;
+        while (stack.length > 0) {
+            for (const e of vertexEdges[stack.pop()]) {
+                for (const w of edgeVertices[e]) {
+                    if (!reached[w]) {
+                        reached[w] = 1;
+                        stack.push(w);
+                    }
+                }
+            }
+        }
+        if (reached.some(x => !x)) throw new Error("spectral parameterization needs a connected mesh");
+        // entries of S: an edge adds star1 / star0 to the diagonal of its end points and -star1 / sqrt(star0 star0) between them
+        const stiffness = smat.builder(n, n);
+        const diagonal = new Float64Array(n);
+        edgeVertices.forEach(([tail, head], e) => {
+            const w = star1[e] / Math.sqrt(star0[tail] * star0[head]);
+            diagonal[tail] += star1[e] / star0[tail];
+            diagonal[head] += star1[e] / star0[head];
+            stiffness.set(tail, head, -w);
+            stiffness.set(head, tail, -w);
+        });
+        diagonal.forEach((d, v) => stiffness.set(v, v, d));
+        const { eigenvalues, eigenvectors } = stiffness.build().eigen({ maxFirst: false, k: k + 1, maxIterations, tolerance, momentum });
+        const star0InverseSqrt = vec.fromArray(Array.from(star0, x => 1 / Math.sqrt(x)));
+        return {
+            eigenvalues: eigenvalues.slice(1),
+            eigenfunctions: eigenvectors.slice(1).map(y => y.mul(star0InverseSqrt)),
+        };
+    };
+
+    /**
      * Harmonic 1-forms: the kernel of the Laplacian on 1-forms L1 = d0 delta1 + delta2 d1, that is the eigenvectors
      * with the lowest eigenvalue (zero). Their number is twice the genus: chi = 2 - 2g, so there are 2 - chi of them.
      * That holds for a closed connected orientable surface, anything else throws.
