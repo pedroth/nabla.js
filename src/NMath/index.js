@@ -913,8 +913,11 @@ function eigenGradientDescent(symMatrix, options = {}, basis = []) {
             v = lookahead;
             break;
         }
-        const alpha = grad.dot(grad) / grad.dot(symMatrix.prodVec(grad));
-        velocity = gramSchmidt(velocity.scale(momentum).add(grad.scale(alpha)), basis);
+        // only the part of A v orthogonal to v moves v on the sphere, the radial part is cancelled by the normalization
+        // but, kept in the step and in the line search, makes the iteration oscillate without converging
+        const tangent = grad.sub(lookahead.scale(lookahead.dot(grad)));
+        const alpha = tangent.dot(tangent) / tangent.dot(symMatrix.prodVec(tangent));
+        velocity = gramSchmidt(velocity.scale(momentum).add(tangent.scale(alpha)), basis);
         v = v.sub(velocity);
         if ((i + 1) % reorthogonalizeEvery === 0) v = gramSchmidt(v, basis);
         v = v.normalize();

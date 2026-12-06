@@ -314,5 +314,9 @@
     {
         "title": "Celebrity faces autoencoder bottleneck exploration",
         "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_exploration.json"
+    },
+    {
+        "title": "Swiss roll manifold learning",
+        "path": "/playground/tests/swiss_roll_manifold_learning.json"
     }
 ]

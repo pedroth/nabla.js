@@ -163,3 +163,34 @@ test("gradient requires an undirected graph", () => {
 
     expect(() => graph.gradient()).toThrow("undirected graph");
 });
+
+test("distances follow the shortest path, not the direct edge", () => {
+    const graph = new Graph();
+    graph.addVertex(0).addVertex(1).addVertex(2).addVertex(3)
+        .addEdge(0, 1, { weight: 1 }).addEdge(1, 2, { weight: 1 }).addEdge(0, 2, { weight: 5 });
+
+    expect(graph.distances(0)).toEqual({ 0: 0, 1: 1, 2: 2, 3: Infinity });
+    expect(graph.distance(0, 2)).toBe(2);
+    expect(graph.distance(2, 0)).toBe(Infinity);
+    expect(graph.distance(0, 2, () => 1)).toBe(1);
+});
+
+test("distance matrix of a knn graph is symmetric with a zero diagonal", () => {
+    const points = [0, 1, 2, 3, 4].map(x => [x, 0]);
+    const graph = Graph.knn(points, 1, (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]));
+    const D = graph.distanceMatrix();
+
+    expect(D[0][4]).toBeCloseTo(4);
+    for (let i = 0; i < 5; i++) {
+        expect(D[i][i]).toBe(0);
+        for (let j = 0; j < 5; j++) expect(D[i][j]).toBeCloseTo(D[j][i]);
+    }
+});
+
+test("distances reject negative weights and missing vertices", () => {
+    const graph = new Graph();
+    graph.addVertex("a").addVertex("b").addEdge("a", "b", { weight: -1 });
+
+    expect(() => graph.distances("a")).toThrow(RangeError);
+    expect(() => graph.distances("missing")).toThrow("does not exist");
+});

@@ -129,6 +129,55 @@ export class Graph {
         return B.build();
     }
 
+    // Shortest path distances from source to every vertex (Dijkstra with a lazy-deletion PQueue).
+    // weightFn: (edge) => non-negative edge length, defaults to edge.weight or 1
+    // returns map<id, distance>, unreachable vertices have distance Infinity
+    distances(source, weightFn = edge => edge.weight ?? 1) {
+        return this._dijkstra(source, weightFn);
+    }
+
+    // Shortest path distance between two vertices, Infinity if j is not reachable from i.
+    distance(i, j, weightFn = edge => edge.weight ?? 1) {
+        if (!this.getVertex(j)) throw new Error(`Vertex ${j} does not exist`);
+        return this._dijkstra(i, weightFn, j)[j];
+    }
+
+    // Matrix of shortest path distances, rows/columns follow the order of getVertices() like laplacian().
+    distanceMatrix(weightFn = edge => edge.weight ?? 1) {
+        const ids = Object.keys(this.vertices);
+        return ids.map(source => {
+            const dist = this._dijkstra(source, weightFn);
+            return ids.map(target => dist[target]);
+        });
+    }
+
+    _dijkstra(source, weightFn, target) {
+        if (!this.getVertex(source)) throw new Error(`Vertex ${source} does not exist`);
+        const dist = {};
+        for (const id of Object.keys(this.vertices)) dist[id] = Infinity;
+        dist[source] = 0;
+        const queue = new PQueue((a, b) => a.distance - b.distance);
+        queue.push({ id: String(source), distance: 0 });
+        const done = {};
+        while (queue.size() > 0) {
+            const { id, distance } = queue.pop();
+            if (done[id]) continue; // stale entry, the vertex was already settled with a shorter distance
+            done[id] = true;
+            if (id === String(target)) break;
+            for (const neighbor of this.getNeighbors(id)) {
+                const weight = weightFn(this.getEdge(id, neighbor));
+                if (!Number.isFinite(weight) || weight < 0) {
+                    throw new RangeError("Edge weights must be finite and non-negative");
+                }
+                if (distance + weight < dist[neighbor]) {
+                    dist[neighbor] = distance + weight;
+                    queue.push({ id: neighbor, distance: dist[neighbor] });
+                }
+            }
+        }
+        return dist;
+    }
+
     static edgeKey(i, j) {
         return `${i}_${j}`;
     }

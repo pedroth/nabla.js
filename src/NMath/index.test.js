@@ -58,6 +58,25 @@ test("minimum eigenvalue descent converges with projected Adam", () => {
     expect(result.eigenvectors[0].length()).toBeCloseTo(1, 12);
 });
 
+test("minimum eigenpairs of an ill conditioned graph laplacian converge", () => {
+    const n = 60;
+    const builder = NMath.smat.builder(n, n);
+    for (let i = 0; i < n; i++) {
+        const degree = (i > 0 ? 1 : 0) + (i < n - 1 ? 1 : 0);
+        builder.set(i, i, degree);
+        if (i > 0) builder.set(i, i - 1, -1);
+        if (i < n - 1) builder.set(i, i + 1, -1);
+    }
+    const laplacian = builder.build();
+
+    const { eigenvalues, eigenvectors } = laplacian.eigen({ maxFirst: false, k: 3, tolerance: 1e-8, maxIterations: 5000 });
+
+    // the eigenvalues of a path are 2 - 2 cos(k pi / n)
+    eigenvalues.forEach((lambda, k) => expect(lambda).toBeCloseTo(2 - 2 * Math.cos(k * Math.PI / n), 6));
+    eigenvectors.forEach((v, k) =>
+        expect(laplacian.prodVec(v).sub(v.scale(eigenvalues[k])).length()).toBeLessThan(1e-7));
+});
+
 test("solve minimizes a square least-squares system", () => {
     const matrix = NMath.mat([4, 1, 1, 3], [2, 2]);
     const result = matrix.solve(NMath.vec(1, 2));
