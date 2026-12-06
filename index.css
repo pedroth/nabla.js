@@ -204,14 +204,16 @@ a:hover {
     max-width: 100%;
 }
 
-.ui-slider-control {
+.ui-slider-control,
+.ui-select-control {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     width: 100%;
 }
 
-.ui-slider-control > span {
+.ui-slider-control > span,
+.ui-select-control > span {
     flex: 0 0 auto;
 }
 

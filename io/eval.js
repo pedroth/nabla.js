@@ -139,6 +139,17 @@ async function renderControl(control) {
         }
         return group.build();
     }
+    if (control.type === "select") {
+        const options = control.value();
+        const choices = options.options ?? [];
+        const title = DOM.of("span").inner(options.title ?? "");
+        const select = DOM.of("select")
+            .addClass("ui-select")
+            .appendChild(...choices.map(choice => DOM.of("option").attr("value", choice).inner(choice)))
+            .map(element => { if (options.value != null) element.value = options.value; })
+            .event("change", event => options.onChange?.(event.target.value));
+        return DOM.of("div").addClass("ui-select-control").appendChild(title, select).build();
+    }
     if (control.type === "slider") {
         const options = control.value();
         const controlRow = DOM.of("div").addClass("ui-slider-control");
