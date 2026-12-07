@@ -318,5 +318,9 @@
     {
         "title": "Swiss roll manifold learning",
         "path": "/playground/tests/swiss_roll_manifold_learning.json"
+    },
+    {
+        "title": "MNIST PCA Metric MDS data projection",
+        "path": "/playground/tests/mnist_pca_metric_mds_data_proj.json"
     }
 ]

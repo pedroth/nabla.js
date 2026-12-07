@@ -106,6 +106,7 @@ The focus is on clarity, correctness, and educational value rather than performa
     - Mesh compression
     - Mesh resampling
     - Heat equation on meshes
+    - Geodesic distance with the heat method (implicit and k-eigenvector heat solvers)
     - Wave equation on meshes
     - Poisson equation on meshes
     - Out-of-sample extension
