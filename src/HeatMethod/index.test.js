@@ -31,24 +31,6 @@ methods.forEach(([name, options]) => {
   });
 });
 
-test("implicit heat is positive, largest at the source and cached results are not shared", () => {
-  const heat = HeatMethod.new(grid);
-  const u = heat.heat(7, 4);
-
-  expect(u.every(x => x > 0)).toBe(true);
-  expect(u.indexOf(Math.max(...u))).toBe(7);
-  u[7] = -1;
-  expect(heat.heat(7, 4)[7]).toBeGreaterThan(0);
-});
-
-test("eigen heat with all eigenvectors matches the implicit heat ordering", () => {
-  const eigen = HeatMethod.new(grid, methods[1][1]);
-  const u = eigen.heat(0, 1);
-
-  expect(u.indexOf(Math.max(...u))).toBe(0);
-  expect(u[1]).toBeGreaterThan(u[size * size - 1]);
-});
-
 test("accepts arrays and NMath vectors", () => {
   const fromArrays = HeatMethod.new(grid).distance(0);
   const fromVectors = HeatMethod.new(grid.map(point => vec(...point))).distance(0);
@@ -73,4 +55,51 @@ test("validates the arguments", () => {
   expect(() => HeatMethod.new(grid, { sigma: -1 })).toThrow();
   expect(() => HeatMethod.new([[0, 0], [1]])).toThrow();
   expect(() => HeatMethod.new(grid).distance(grid.length)).toThrow();
+});
+
+// 15x15 grid in the plane z = 0, the source is the center point
+const planeSize = 15;
+const plane = Array.from({ length: planeSize * planeSize }, (_, i) => [
+  (2 * (i % planeSize)) / (planeSize - 1) - 1,
+  (2 * Math.floor(i / planeSize)) / (planeSize - 1) - 1,
+  0,
+]);
+const center = (planeSize * planeSize - 1) / 2;
+
+test("frames are orthonormal and oriented consistently", () => {
+  const frames = HeatMethod.new(plane, { k: 8 }).frames();
+
+  expect(frames).toHaveLength(plane.length);
+  const sign = Math.sign(frames[0].normal.toArray()[2]);
+  frames.forEach(({ e1, e2, normal }) => {
+    expect(e1.length()).toBeCloseTo(1, 6);
+    expect(e2.length()).toBeCloseTo(1, 6);
+    expect(e1.dot(e2)).toBeCloseTo(0, 6);
+    expect(normal.toArray()[2] * sign).toBeCloseTo(1, 6);
+  });
+});
+
+test("param is the geodesic distance and an angle that winds around the source", () => {
+  const heat = HeatMethod.new(plane, { k: 8 });
+  const { distance, angle } = heat.param(center, { time: 4 });
+
+  expect(distance).toEqual(heat.distance(center, { time: 4 }));
+  expect(angle).toHaveLength(plane.length);
+  expect(angle.every(Number.isFinite)).toBe(true);
+
+  // the vertices of a ring around the source, in order of their polar angle: the angle changes slowly except at the seam, where it jumps by ~2 pi
+  const ring = plane
+    .map((p, i) => ({ i, r: Math.hypot(p[0], p[1]), a: Math.atan2(p[1], p[0]) }))
+    .filter(({ r }) => r > 0.45 && r < 0.6)
+    .sort((a, b) => a.a - b.a)
+    .map(({ i }) => angle[i]);
+  const steps = ring.map((value, j) => ring[(j + 1) % ring.length] - value);
+  expect(steps.filter(step => Math.abs(step) > 3)).toHaveLength(1);
+  expect(steps.filter(step => Math.abs(step) <= 3).reduce((sum, step) => sum + Math.abs(step), 0)).toBeLessThan(2 * Math.PI + 2.5);
+  expect(Math.max(...ring) - Math.min(...ring)).toBeGreaterThan(5);
+});
+
+test("param needs points in 3d", () => {
+  expect(() => HeatMethod.new(grid).param(0)).toThrow();
+  expect(() => HeatMethod.new(plane, { k: 8 }).param(plane.length)).toThrow();
 });

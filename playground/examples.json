@@ -156,6 +156,10 @@
         "path": "/playground/tests/mesh_parameterization.json"
     },
     {
+        "title": "Point cloud heat method parameterization",
+        "path": "/playground/tests/heat_method_parameterization.json"
+    },
+    {
         "title": "Mesh subdivision",
         "path": "/playground/tests/mesh_subdivision.json"
     },

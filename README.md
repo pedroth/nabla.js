@@ -107,6 +107,7 @@ The focus is on clarity, correctness, and educational value rather than performa
     - Mesh resampling
     - Heat equation on meshes
     - Geodesic distance with the heat method (implicit and k-eigenvector heat solvers)
+    - Geodesic polar parameterization of point clouds: distance and angle around a source, from the heat method
     - Wave equation on meshes
     - Poisson equation on meshes
     - Out-of-sample extension
