@@ -2,12 +2,12 @@ import { List } from "../List/index.js";
 import { Maybe } from "../Maybe/index.js";
 import { Pair } from "../Pair/index.js";
 
-const hash_str = (s) => {
+// Polynomial string hash kept in 32-bit unsigned range so long keys never overflow to Infinity
+const hash_str = (key) => {
+    const s = String(key);
     let hash = 0;
-    let prime = 1;
     for (let i = 0; i < s.length; i++) {
-        hash = hash + s.charCodeAt(i) * prime;
-        prime = prime * 31;
+        hash = (Math.imul(hash, 31) + s.charCodeAt(i)) >>> 0;
     }
     return hash;
 }
@@ -68,15 +68,25 @@ export class HashMap {
     // ========== Write Operations ==========
 
     put(key, value) {
-        if (!this.has(key)) {
-            this.length++;
-            this._resizeIfNeeded();
+        if (this.has(key)) {
+            // replace the existing pair instead of appending a duplicate
+            const hash = this.hash(key);
+            const list = this.map[hash].filter(pair => pair.left() !== key);
+            list.push(Pair.of(key, value));
+            this.map[hash] = list;
+            return this;
         }
+        this.length++;
+        this._resizeIfNeeded();
+        this._insert(key, value);
+        return this;
+    }
+
+    _insert(key, value) {
         const hash = this.hash(key);
         const list = Maybe.of(this.map[hash]).orElse(() => new List());
         list.push(Pair.of(key, value));
         this.map[hash] = list;
-        return this;
     }
 
     del(key) {
@@ -108,10 +118,10 @@ export class HashMap {
         const oldMap = this.map;
         this.capacity = newCapacity;
         this.map = new Array(this.capacity);
-        this.length = 0;
-        for(let i = 0; i < oldMap.length; i++) {
+        // re-insert directly: going through put would trigger nested resizes while length is still growing
+        for (let i = 0; i < oldMap.length; i++) {
             const maybeList = Maybe.of(oldMap[i]);
-            maybeList.forEach(list => list.forEach(pair => this.put(pair.left(), pair.right())));
+            maybeList.forEach(list => list.forEach(pair => this._insert(pair.left(), pair.right())));
         }
     }
 }

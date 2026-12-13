@@ -3,7 +3,7 @@
     {"input": "EditDistance.distance(\"sunday\", \"saturday\");"},
     {"input": "EditDistance.distance(\"abc\", \"abc\");"},
     {"input": "EditDistance.distance(\"\", \"hello\");"},
-    {"input": "EditDistance.alignWords(\"kitten\", \"sitting\");"},
-    {"input": "EditDistance.alignWords(\"sunday\", \"saturday\");"},
-    {"input": "EditDistance.alignWords(\"cat\", \"bat\");"}
+    {"input": "EditDistance.alignWords(\"kitten\", \"sitting\", {markSubstitutions: true});// add circumflex for substitutions"},
+    {"input": "EditDistance.alignWords(\"sunday\", \"saturday\", {markSubstitutions: true});"},
+    {"input": "EditDistance.alignWords(\"cat\", \"bat\", {markSubstitutions: true});"}
 ]

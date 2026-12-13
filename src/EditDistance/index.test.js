@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import EditDistance from "./index.js";
+import { EditDistance } from "./index.js";
 
 const { distance, alignWords } = EditDistance;
 

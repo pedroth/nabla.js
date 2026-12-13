@@ -74,3 +74,30 @@ test("getEntries is empty for empty map", () => {
     const map = new HashMap();
     expect(map.getEntries()).toEqual([]);
 });
+test("put on an existing key replaces the value without growing", () => {
+    const map = new HashMap();
+    map.put("key", 1);
+    map.put("key", 2);
+    expect(map.size()).toBe(1);
+    expect(map.get("key").orElse(() => null)).toBe(2);
+    expect(map.getEntries()).toHaveLength(1);
+});
+
+test("grows and shrinks across resizes without losing keys", () => {
+    const map = new HashMap();
+    for (let i = 0; i < 200; i++) map.put(`key${i}`, i);
+    expect(map.size()).toBe(200);
+    for (let i = 0; i < 190; i++) map.del(`key${i}`);
+    expect(map.size()).toBe(10);
+    for (let i = 190; i < 200; i++) expect(map.get(`key${i}`).orElse(() => null)).toBe(i);
+    expect(map.has("key0")).toBe(false);
+});
+
+test("long and non-string keys hash to valid buckets", () => {
+    const map = new HashMap();
+    const longKey = "x".repeat(1000);
+    map.put(longKey, "long");
+    map.put(42, "number");
+    expect(map.get(longKey).orElse(() => null)).toBe("long");
+    expect(map.get(42).orElse(() => null)).toBe("number");
+});

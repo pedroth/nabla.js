@@ -24,7 +24,9 @@ function editDistance(word1, word2) {
     return editDistanceAux(word1, word2)[0];
 }
 
-function alignWords(word1, word2) {
+const SUBSTITUTION_MARK = "\u0302"; // combining circumflex: c -> ĉ
+
+function alignWords(word1, word2, { markSubstitutions = false } = {}) {
     const n = word1.length;
     const m = word2.length;
     const [, ed] = editDistanceAux(word1, word2);
@@ -37,7 +39,8 @@ function alignWords(word1, word2) {
         if (i > 0 && j > 0 && ed[i][j] === ed[i - 1][j - 1] + charEqualCost) {
             // substitution or no-op
             w1 = [word1[i - 1], ...w1];
-            w2 = [word2[j - 1], ...w2];
+            const mark = markSubstitutions && charEqualCost ? SUBSTITUTION_MARK : "";
+            w2 = [word2[j - 1] + mark, ...w2];
             i--;
             j--;
         } else if (i > 0 && ed[i][j] === ed[i - 1][j] + 1) {
