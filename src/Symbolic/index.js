@@ -1533,43 +1533,73 @@ function derivative(expression) {
 //
 // The generated code is split into chunks of at most `chunkSize` statements: JS engines do not optimize very big functions
 // (V8 skips functions above ~60KB of bytecode), so big graphs (e.g. the gradient of a neural network layer) run several times
-// faster in chunks. A temporary is a local const of its chunk, it is also stored in a shared Float64Array when a later chunk reads it.
+// faster in chunks.
 function compile(expression, { argNames = expression.vars.map(v => v.name), chunkSize = 1000 } = {}) {
-    const varIndexMap = new Map(argNames.map((name, i) => [name, i]));
-    const isVector = expr => expr.type === TYPES.vector || expr.type === TYPES.covector;
-    const tempIndex = new Map(); // expression -> index of its temporary
-    // statements[i] = { temp, parts }, parts are strings and temporary references { ref: index }; temp is null for an output.
+    const { statements, shape, outputSize } = compileStatements(expression, argNames);
+    const { chunks, sharedSize } = compileChunks(statements, chunkSize);
+
+    const shared = new Float64Array(sharedSize); // temporaries passed between chunks
+    const input = new Float64Array(argNames.length); // used when x is an object
+    const toArray = x => {
+        if (Array.isArray(x) || ArrayBuffer.isView(x)) return x;
+        for (let i = 0; i < argNames.length; i++) input[i] = x[argNames[i]];
+        return input;
+    };
+    const run = x => {
+        const values = toArray(x);
+        const outputs = new Array(outputSize);
+        for (let i = 0; i < chunks.length; i++) chunks[i](values, shared, outputs);
+        return outputs;
+    };
+
+    if (typeof shape === "number") return x => run(x)[0];
+    if (shape.every(entry => typeof entry === "number")) return run;
+    const rebuild = (entry, outputs) => typeof entry === "number" ? outputs[entry] : entry.map(e => rebuild(e, outputs));
+    return x => rebuild(shape, run(x));
+}
+
+// Turns an expression into a list of statements, one per distinct node of the graph, children before parents
+// (a node shared by several parents is computed once). A statement is { temp, output, parts }:
+//   temp:   index of the temporary it defines, or null when it writes an output;
+//   output: index in the flat outputs array (outputs only);
+//   parts:  pieces of code, strings or references { ref: temp } to other temporaries.
+// shape mirrors the nesting of the output vectors, with output indices as leaves (a number for a scalar expression).
+function compileStatements(expression, argNames) {
+    const argIndex = new Map(argNames.map((name, i) => [name, i]));
+    const tempIndex = new Map(); // expression node -> index of its temporary
     const statements = [];
 
+    // Returns the code that reads expr's value: a literal, an argument or a reference to a temporary.
     function emit(expr) {
         if (expr.type === TYPES.real) return `(${Number(expr.value).toString()})`;
         if (expr.type === TYPES.realVar) {
-            if (!varIndexMap.has(expr.name)) {
-                throw new Error(`Variable ${expr.name} not found in compile variable map`);
-            }
-            return `x[${varIndexMap.get(expr.name)}]`;
+            if (!argIndex.has(expr.name)) throw new Error(`Variable ${expr.name} not found in compile variable map`);
+            return `x[${argIndex.get(expr.name)}]`;
         }
-        if (tempIndex.has(expr)) return { ref: tempIndex.get(expr) };
-        const parts = emitExpression(expr);
-        const temp = tempIndex.size;
-        tempIndex.set(expr, temp);
-        statements.push({ temp, parts });
-        return { ref: temp };
+        if (!tempIndex.has(expr)) {
+            const parts = operation(expr); // emits the children first
+            const temp = tempIndex.size;
+            tempIndex.set(expr, temp);
+            statements.push({ temp, output: null, parts });
+        }
+        return { ref: tempIndex.get(expr) };
     }
-    const binary = (expr, op) => [emit(expr.left), op, emit(expr.right)];
-    const unary = (expr, fn) => [`${fn}(`, emit(expr.value), ")"];
 
-    function emitExpression(expr) {
+    const binary = (expr, op) => [emit(expr.left), ` ${op} `, emit(expr.right)];
+    const call = (expr, fn) => [`Math.${fn}(`, emit(expr.value), ")"];
+
+    // Returns the parts that compute expr from its children.
+    function operation(expr) {
         switch (expr.type) {
-            case TYPES.add: return binary(expr, " + ");
-            case TYPES.sub: return binary(expr, " - ");
-            case TYPES.mul: return binary(expr, " * ");
-            case TYPES.div: return binary(expr, " / ");
-            case TYPES.exp: return unary(expr, "Math.exp");
-            case TYPES.log: return unary(expr, "Math.log");
-            case TYPES.cos: return unary(expr, "Math.cos");
-            case TYPES.sin: return unary(expr, "Math.sin");
-            case TYPES.tan: return unary(expr, "Math.tan");
+            case TYPES.add: return binary(expr, "+");
+            case TYPES.sub: return binary(expr, "-");
+            case TYPES.mul: return binary(expr, "*");
+            case TYPES.div: return binary(expr, "/");
+            case TYPES.exp: return call(expr, "exp");
+            case TYPES.log: return call(expr, "log");
+            case TYPES.cos: return call(expr, "cos");
+            case TYPES.sin: return call(expr, "sin");
+            case TYPES.tan: return call(expr, "tan");
             case TYPES.poly:
             case TYPES.ratioPoly:
                 return [emit(expr.unFlat())];
@@ -1581,58 +1611,52 @@ function compile(expression, { argNames = expression.vars.map(v => v.name), chun
         }
     }
 
-    // The scalar outputs are written to a flat array o, shape rebuilds the nested arrays from it.
     let outputSize = 0;
-    const shapeOf = expr => {
-        if (isVector(expr)) return expr.components.map(shapeOf);
-        statements.push({ temp: null, output: outputSize, parts: [emit(expr)] });
+    function outputShape(expr) {
+        if (expr.type === TYPES.vector || expr.type === TYPES.covector) return expr.components.map(outputShape);
+        const parts = [emit(expr)];
+        statements.push({ temp: null, output: outputSize, parts });
         return outputSize++;
-    };
-    const shape = shapeOf(expression);
+    }
+    const shape = outputShape(expression);
 
+    return { statements, shape, outputSize };
+}
+
+// Splits the statements into functions (x, t, o) => void of at most chunkSize statements each, run in order.
+// A temporary is a local const v<temp> of the chunk that defines it; when a later chunk reads it,
+// it is also stored in the shared Float64Array t. Outputs are written to o.
+function compileChunks(statements, chunkSize) {
     const chunkOf = statementIndex => Math.floor(statementIndex / chunkSize);
-    const definedIn = new Map();
-    const shared = new Set();
-    statements.forEach((statement, i) => {
-        if (statement.temp !== null) definedIn.set(statement.temp, chunkOf(i));
-        statement.parts.forEach(part => {
-            if (typeof part !== "string" && definedIn.get(part.ref) !== chunkOf(i)) shared.add(part.ref);
-        });
-    });
-    const sharedSlot = new Map([...shared].map((temp, slot) => [temp, slot]));
-    const render = (parts, chunk) => parts
-        .map(part => typeof part === "string" ? part : definedIn.get(part.ref) === chunk ? `v${part.ref}` : `t[${sharedSlot.get(part.ref)}]`)
-        .join("");
+    const isRef = part => typeof part !== "string";
+
+    const definingChunk = new Map(); // temp -> chunk that defines it
+    statements.forEach(({ temp }, i) => { if (temp !== null) definingChunk.set(temp, chunkOf(i)); });
+
+    const sharedSlot = new Map(); // temp read by another chunk -> its index in t
+    statements.forEach(({ parts }, i) => parts.forEach(part => {
+        const crossesChunks = isRef(part) && definingChunk.get(part.ref) !== chunkOf(i);
+        if (crossesChunks && !sharedSlot.has(part.ref)) sharedSlot.set(part.ref, sharedSlot.size);
+    }));
+
+    const render = (part, chunk) => {
+        if (!isRef(part)) return part;
+        return definingChunk.get(part.ref) === chunk ? `v${part.ref}` : `t[${sharedSlot.get(part.ref)}]`;
+    };
+    const toLine = ({ temp, output, parts }, chunk) => {
+        const code = parts.map(part => render(part, chunk)).join("");
+        if (temp === null) return `o[${output}] = ${code};`;
+        const line = `const v${temp} = ${code};`;
+        return sharedSlot.has(temp) ? `${line}\nt[${sharedSlot.get(temp)}] = v${temp};` : line;
+    };
 
     const chunks = [];
-    for (let start = 0, chunk = 0; start < statements.length; start += chunkSize, chunk++) {
-        const lines = statements.slice(start, start + chunkSize).map(({ temp, output, parts }) => {
-            const code = render(parts, chunk);
-            if (temp === null) return `o[${output}] = ${code};`;
-            const store = sharedSlot.has(temp) ? `\nt[${sharedSlot.get(temp)}] = v${temp};` : "";
-            return `const v${temp} = ${code};${store}`;
-        });
-        chunks.push(new Function("x", "t", "o", lines.join("\n")));
+    for (let start = 0; start < statements.length; start += chunkSize) {
+        const chunk = chunkOf(start);
+        const body = statements.slice(start, start + chunkSize).map(statement => toLine(statement, chunk)).join("\n");
+        chunks.push(new Function("x", "t", "o", body));
     }
-
-    const t = new Float64Array(sharedSlot.size);
-    const input = new Float64Array(argNames.length); // used when x is an object
-    const toArray = x => {
-        if (Array.isArray(x) || ArrayBuffer.isView(x)) return x;
-        for (let i = 0; i < argNames.length; i++) input[i] = x[argNames[i]];
-        return input;
-    };
-    const run = x => {
-        const values = toArray(x);
-        const o = new Array(outputSize);
-        for (let i = 0; i < chunks.length; i++) chunks[i](values, t, o);
-        return o;
-    };
-    if (typeof shape === "number") return x => run(x)[0];
-    const isFlat = shape.every(entry => typeof entry === "number");
-    if (isFlat) return run;
-    const rebuild = (entry, o) => typeof entry === "number" ? o[entry] : entry.map(e => rebuild(e, o));
-    return x => rebuild(shape, run(x));
+    return { chunks, sharedSize: sharedSlot.size };
 }
 
 // =============================================================================
