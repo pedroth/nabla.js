@@ -299,3 +299,86 @@ test("test prod: 3x3x3 tensor times 3 vector", () => {
 test("test prod: throws on incompatible shapes", () => {
   expect(() => NDArray.of([1, 2]).prod(NDArray.of([1, 2, 3]))).toThrow();
 });
+
+test("element-wise arithmetic with same shape", () => {
+  const a = NDArray.of([[1, 2], [3, 4]]);
+  const b = NDArray.of([[5, 6], [7, 8]]);
+  expect(a.add(b).toArray()).toEqual([[6, 8], [10, 12]]);
+  expect(b.sub(a).toArray()).toEqual([[4, 4], [4, 4]]);
+  expect(a.mul(b).toArray()).toEqual([[5, 12], [21, 32]]);
+  expect(b.div(a).toArray()).toEqual([[5, 3], [7 / 3, 2]]);
+  // non-mutating
+  expect(a.toArray()).toEqual([[1, 2], [3, 4]]);
+});
+
+test("arithmetic with scalars broadcasts", () => {
+  const a = NDArray.of([[1, 2], [3, 4]]);
+  expect(a.add(1).toArray()).toEqual([[2, 3], [4, 5]]);
+  expect(a.sub(1).toArray()).toEqual([[0, 1], [2, 3]]);
+  expect(a.mul(2).toArray()).toEqual([[2, 4], [6, 8]]);
+  expect(a.div(2).toArray()).toEqual([[0.5, 1], [1.5, 2]]);
+});
+
+test("arithmetic broadcasts compatible shapes", () => {
+  const matrix = NDArray.of([[1, 2, 3], [4, 5, 6]]);
+  const row = NDArray.of([10, 20, 30]);
+  const column = NDArray.of([[100], [200]]);
+  expect(matrix.add(row).toArray()).toEqual([[11, 22, 33], [14, 25, 36]]);
+  expect(matrix.add(column).toArray()).toEqual([[101, 102, 103], [204, 205, 206]]);
+  expect(column.mul(row).shape()).toEqual([2, 3]);
+  expect(column.mul(row).toArray()).toEqual([[1000, 2000, 3000], [2000, 4000, 6000]]);
+});
+
+test("arithmetic rejects incompatible shapes", () => {
+  const matrix = NDArray.of([[1, 2, 3], [4, 5, 6]]);
+  expect(() => matrix.add(NDArray.of([1, 2]))).toThrow("not compatible for broadcast");
+});
+
+test("transform mutates in place", () => {
+  const a = NDArray.of([1, 2, 3]);
+  const result = a.transform(x => x * 10);
+  expect(result).toBe(a);
+  expect(a.toArray()).toEqual([10, 20, 30]);
+});
+
+test("static factories", () => {
+  const zeros = NDArray.zeros([2, 3]);
+  expect(zeros.shape()).toEqual([2, 3]);
+  expect(zeros.toArray()).toEqual([[0, 0, 0], [0, 0, 0]]);
+
+  expect(NDArray.ones([2, 2]).toArray()).toEqual([[1, 1], [1, 1]]);
+
+  expect(NDArray.eye(3).toArray()).toEqual([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+
+  expect(NDArray.range(0, 5).toArray()).toEqual([0, 1, 2, 3, 4]);
+  expect(NDArray.range(1, 10, 3).toArray()).toEqual([1, 4, 7]);
+  expect(NDArray.range(3, 3).size()).toBe(0);
+
+  const random = NDArray.random([4, 5], -2, 3);
+  expect(random.shape()).toEqual([4, 5]);
+  random.forEach(x => {
+    expect(x).toBeGreaterThanOrEqual(-2);
+    expect(x).toBeLessThan(3);
+  });
+  NDArray.random([10]).forEach(x => {
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x).toBeLessThan(1);
+  });
+});
+
+test("eye is the identity of prod", () => {
+  const a = NDArray.of([[1, 2], [3, 4]]);
+  expect(NDArray.eye(2).prod(a).equals(a)).toBe(true);
+  expect(a.prod(NDArray.eye(2)).equals(a)).toBe(true);
+});
+
+test("invalid inputs throw", () => {
+  expect(() => new NDArray([2, 2], [1, 2, 3])).toThrow("Shape/dim doesn't agree");
+  const a = NDArray.of([[1, 2], [3, 4]]);
+  expect(() => a.get({})).toThrow("method 'get' only accepts strings and integer arrays");
+  expect(() => a.get([0, 0, 0])).toThrow("Size dimension incorrect");
+  expect(() => a.get("0,0,0")).toThrow("Size dimension incorrect");
+  expect(() => a.get([2, 0])).toThrow("index out of bounds");
+  expect(() => a.get("1:1,0")).toThrow("empty interval");
+  expect(() => a.set({}, 1)).toThrow("set only accepts");
+});

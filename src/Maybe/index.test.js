@@ -65,3 +65,14 @@ test("isSome", () => {
     expect(Maybe.some(1).isSome()).toBe(true);
     expect(Maybe.none().isSome()).toBe(false);
 });
+
+test("isNone", () => {
+    expect(Maybe.some(1).isNone()).toBe(false);
+    expect(Maybe.none().isNone()).toBe(true);
+    expect(Maybe.of(0).isNone()).toBe(true);
+    expect(Maybe.of("a").isNone()).toBe(false);
+});
+
+test("map to a falsy value becomes None", () => {
+    expect(Maybe.some(1).map(() => null).isNone()).toBe(true);
+});

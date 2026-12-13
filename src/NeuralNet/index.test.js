@@ -44,3 +44,47 @@ test("evaluates NMath vectors as network inputs", () => {
 
     expect(network.eval(NMath.vec(1, 2, 3))).toBe(14);
 });
+test("df returns the gradient with respect to the weights", () => {
+    const network = NeuralNet.builder()
+        .input(2)
+        .layer(1, NeuralNet.ACTIVATIONS.linear)
+        .build();
+    network.setWeights({ "W0_{0}^{0}": 2, "W0_{0}^{1}": 3, "b0_0": 1 });
+
+    // f = W00 * x0 + W01 * x1 + b0 => df/dW = (x0, x1, 1)
+    expect(network.df([5, 7])).toEqual([5, 7, 1]);
+    // compiled gradient is cached and reused
+    const cached = network.dfSymbolicNN;
+    expect(network.df([-1, 4])).toEqual([-1, 4, 1]);
+    expect(network.dfSymbolicNN).toBe(cached);
+});
+
+test("df through a sigmoid activation", () => {
+    const network = NeuralNet.builder()
+        .input(1)
+        .layer(1, NeuralNet.ACTIVATIONS.sigmoid)
+        .build();
+    network.setWeights({ "W0_{0}^{0}": 0.5, "b0_0": -0.25 });
+    const x = 2;
+    const s = network.eval([x]);
+    const z = 0.5 * x - 0.25;
+    expect(s).toBeCloseTo(1 / (1 + Math.exp(-z)));
+    const [dW, db] = network.df([x]);
+    expect(dW).toBeCloseTo(s * (1 - s) * x);
+    expect(db).toBeCloseTo(s * (1 - s));
+});
+
+test("toString and toVisual", () => {
+    const network = NeuralNet.builder()
+        .input(2)
+        .layer(1, NeuralNet.ACTIVATIONS.linear)
+        .build();
+    expect(network.toString()).toBe(
+        'NeuralNet(inputDim=2, hiddenLayers=[{"numberOfNeurons":1,"activation":{"name":"linear"}}])'
+    );
+    const visual = network.toVisual();
+    expect(visual.type).toBe("latex");
+    expect(visual.value).toContain("W0_{0}^{0}");
+    expect(visual.value).toContain("x_0");
+    expect(visual.value).toContain("b0_0");
+});

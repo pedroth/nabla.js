@@ -111,3 +111,35 @@ test("power set", () => {
     );
     expect(NSet.powerSet(NSet.of("a", "b", "c")).equals(expectedSet)).toBe(true)
 })
+
+test("forEach visits every element", () => {
+    const visited = [];
+    NSet.of(1, 2, 3).forEach(x => visited.push(x));
+    expect(visited.sort()).toEqual([1, 2, 3]);
+    NSet.EMPTY.forEach(x => visited.push(x));
+    expect(visited.length).toBe(3);
+});
+
+test("toString and toLatex", () => {
+    expect(NSet.of(1, 2, 3).toString()).toBe("{1,2,3}");
+    expect(NSet.EMPTY.toString()).toBe("{}");
+    expect(NSet.of(1, 2).toLatex()).toBe("\\{1,2\\}");
+    expect(NSet.EMPTY.toLatex()).toBe("\\{\\}");
+});
+
+test("iterator", () => {
+    const it = NSet.of("a", "b").iterator();
+    expect(it.next().orElse()).toBe("a");
+    expect(it.next().orElse()).toBe("b");
+    expect(it.next().isNone()).toBe(true);
+    expect(NSet.EMPTY.iterator().next().isNone()).toBe(true);
+});
+
+test("fromArray", () => {
+    const set = NSet.fromArray([1, 2, 2, 3, 1]);
+    expect(set.size()).toBe(3);
+    expect(set.equals(NSet.of(1, 2, 3))).toBe(true);
+    expect(NSet.fromArray([]).isEmpty()).toBe(true);
+    // must not mutate the shared empty set
+    expect(NSet.EMPTY.isEmpty()).toBe(true);
+});

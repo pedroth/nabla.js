@@ -147,9 +147,9 @@ export class NSet {
     }
 
     static fromArray(array) {
-        const ans = NSet.EMPTY;
+        let ans = NSet.EMPTY;
         for (let i = 0; i < array.length; i++) {
-            ans.add(array[i]);
+            ans = ans.add(array[i]);
         }
         return ans;
     }
