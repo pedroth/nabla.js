@@ -119,6 +119,7 @@ The focus is on clarity, correctness, and educational value rather than performa
     - Curvature flow on meshes
 - Optimal transport point cloud interpolation
 - Flow matching MNIST
+- MicroGPT: character level GPT (after Karpathy's microGPT) trained on the New Testament, next character prediction
 - Diffusion / Signed distance function MNIST
 - Nearest neighbor search
     - Hierarchical K-means

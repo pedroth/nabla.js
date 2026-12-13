@@ -1526,115 +1526,113 @@ function derivative(expression) {
 // Compile
 // =============================================================================
 
-function compile(expression) {
-    const varIndexMap = new Map();
-    expression.vars.forEach((v, i) => varIndexMap.set(v.name, i));
-    const expressionsToNames = new Map();
+// compile(expression, { argNames, chunkSize }) returns a JS function x => value.
+// x is either an object { [varName]: number } or an array (e.g. Float64Array) where x[i] is the value of argNames[i].
+// argNames defaults to the names of expression.vars. Arrays are faster: an object is copied into an array on every call.
+// A vector or covector (possibly nested, e.g. a jacobian) returns nested JS arrays, any other expression returns a number.
+//
+// The generated code is split into chunks of at most `chunkSize` statements: JS engines do not optimize very big functions
+// (V8 skips functions above ~60KB of bytecode), so big graphs (e.g. the gradient of a neural network layer) run several times
+// faster in chunks. A temporary is a local const of its chunk, it is also stored in a shared Float64Array when a later chunk reads it.
+function compile(expression, { argNames = expression.vars.map(v => v.name), chunkSize = 1000 } = {}) {
+    const varIndexMap = new Map(argNames.map((name, i) => [name, i]));
+    const isVector = expr => expr.type === TYPES.vector || expr.type === TYPES.covector;
+    const tempIndex = new Map(); // expression -> index of its temporary
+    // statements[i] = { temp, parts }, parts are strings and temporary references { ref: index }; temp is null for an output.
     const statements = [];
 
     function emit(expr) {
-        if (expr.type === TYPES.real) return Number(expr.value).toString();
+        if (expr.type === TYPES.real) return `(${Number(expr.value).toString()})`;
         if (expr.type === TYPES.realVar) {
             if (!varIndexMap.has(expr.name)) {
                 throw new Error(`Variable ${expr.name} not found in compile variable map`);
             }
-            return `x[${JSON.stringify(expr.name)}]`;
+            return `x[${varIndexMap.get(expr.name)}]`;
         }
-        if (expressionsToNames.has(expr)) return expressionsToNames.get(expr);
-
-        const name = `t${expressionsToNames.size}`;
-        expressionsToNames.set(expr, name);
-        const jsExpr = emitExpression(expr);
-        statements.push(`const ${name} = ${jsExpr};`);
-        return name;
+        if (tempIndex.has(expr)) return { ref: tempIndex.get(expr) };
+        const parts = emitExpression(expr);
+        const temp = tempIndex.size;
+        tempIndex.set(expr, temp);
+        statements.push({ temp, parts });
+        return { ref: temp };
     }
+    const binary = (expr, op) => [emit(expr.left), op, emit(expr.right)];
+    const unary = (expr, fn) => [`${fn}(`, emit(expr.value), ")"];
 
     function emitExpression(expr) {
         switch (expr.type) {
-            case TYPES.add:
-                return `(${emit(expr.left)} + ${emit(expr.right)})`;
-            case TYPES.sub:
-                return `(${emit(expr.left)} - ${emit(expr.right)})`;
-            case TYPES.mul:
-                return `(${emit(expr.left)} * ${emit(expr.right)})`;
-            case TYPES.div:
-                return `(${emit(expr.left)} / ${emit(expr.right)})`;
-            case TYPES.exp:
-                return `Math.exp(${emit(expr.value)})`;
-            case TYPES.log:
-                return `Math.log(${emit(expr.value)})`;
-            case TYPES.cos:
-                return `Math.cos(${emit(expr.value)})`;
-            case TYPES.sin:
-                return `Math.sin(${emit(expr.value)})`;
-            case TYPES.tan:
-                return `Math.tan(${emit(expr.value)})`;
+            case TYPES.add: return binary(expr, " + ");
+            case TYPES.sub: return binary(expr, " - ");
+            case TYPES.mul: return binary(expr, " * ");
+            case TYPES.div: return binary(expr, " / ");
+            case TYPES.exp: return unary(expr, "Math.exp");
+            case TYPES.log: return unary(expr, "Math.log");
+            case TYPES.cos: return unary(expr, "Math.cos");
+            case TYPES.sin: return unary(expr, "Math.sin");
+            case TYPES.tan: return unary(expr, "Math.tan");
             case TYPES.poly:
-                return `${polyToJsExpr(expr)}`;
             case TYPES.ratioPoly:
-                return `${ratioPolyToJsExpr(expr)}`;
-            case TYPES.covector:
-                return `[${expr.components.map(emit).join(", ")}]`;
+                return [emit(expr.unFlat())];
             case TYPES.vector:
-                return `[${expr.components.map(emit).join(", ")}]`;
+            case TYPES.covector:
+                throw new Error("compile supports vectors only as outputs, not inside other expressions");
             default:
                 throw new Error(`Unsupported expression type in compile: ${expr.type}`);
         }
     }
 
-    function polyToJsExpr(polyExpr) {
-        const terms = [];
+    // The scalar outputs are written to a flat array o, shape rebuilds the nested arrays from it.
+    let outputSize = 0;
+    const shapeOf = expr => {
+        if (isVector(expr)) return expr.components.map(shapeOf);
+        statements.push({ temp: null, output: outputSize, parts: [emit(expr)] });
+        return outputSize++;
+    };
+    const shape = shapeOf(expression);
 
-        const isRealValue = (expr, value) => expr?.type === TYPES.real && expr.value === value;
-
-        if (polyExpr.varCombCoeffsMap.has("")) {
-            const constantCoeff = polyExpr.varCombCoeffsMap.get("");
-            if (!isRealValue(constantCoeff, 0)) {
-                terms.push(emit(constantCoeff));
-            }
-        }
-
-        polyExpr.varCombCoeffsMap.forEach((coeff, varComb) => {
-            if (varComb === "") return;
-
-            const factors = [];
-            if (!isRealValue(coeff, 1)) {
-                factors.push(emit(coeff));
-            }
-            const variablePowers = new Map();
-
-            varComb.split("*").forEach((varName) => {
-                variablePowers.set(varName, (variablePowers.get(varName) ?? 0) + 1);
-            });
-
-            variablePowers.forEach((pow, varName) => {
-                if (polyExpr.atomicExprMap.has(varName)) {
-                    const atomicExpr = emit(polyExpr.atomicExprMap.get(varName));
-                    factors.push(pow === 1 ? `(${atomicExpr})` : `(${atomicExpr} ** ${pow})`);
-                    return;
-                }
-                if (!varIndexMap.has(varName)) {
-                    throw new Error(`Variable ${varName} not found in compile variable map`);
-                }
-                const varExpr = `x[${JSON.stringify(varName)}]`;
-                factors.push(pow === 1 ? varExpr : `(${varExpr} ** ${pow})`);
-            });
-
-            terms.push(factors.length === 1 ? factors[0] : factors.map(f => `(${f})`).join(" * "));
+    const chunkOf = statementIndex => Math.floor(statementIndex / chunkSize);
+    const definedIn = new Map();
+    const shared = new Set();
+    statements.forEach((statement, i) => {
+        if (statement.temp !== null) definedIn.set(statement.temp, chunkOf(i));
+        statement.parts.forEach(part => {
+            if (typeof part !== "string" && definedIn.get(part.ref) !== chunkOf(i)) shared.add(part.ref);
         });
+    });
+    const sharedSlot = new Map([...shared].map((temp, slot) => [temp, slot]));
+    const render = (parts, chunk) => parts
+        .map(part => typeof part === "string" ? part : definedIn.get(part.ref) === chunk ? `v${part.ref}` : `t[${sharedSlot.get(part.ref)}]`)
+        .join("");
 
-        return terms.length > 0 ? terms.join(" + ") : "0";
+    const chunks = [];
+    for (let start = 0, chunk = 0; start < statements.length; start += chunkSize, chunk++) {
+        const lines = statements.slice(start, start + chunkSize).map(({ temp, output, parts }) => {
+            const code = render(parts, chunk);
+            if (temp === null) return `o[${output}] = ${code};`;
+            const store = sharedSlot.has(temp) ? `\nt[${sharedSlot.get(temp)}] = v${temp};` : "";
+            return `const v${temp} = ${code};${store}`;
+        });
+        chunks.push(new Function("x", "t", "o", lines.join("\n")));
     }
 
-    function ratioPolyToJsExpr(ratioExpr) {
-        const numeratorJsExpr = polyToJsExpr(ratioExpr.numeratorPoly);
-        const denominatorJsExpr = polyToJsExpr(ratioExpr.denominatorPoly);
-        return `(${numeratorJsExpr}) / (${denominatorJsExpr})`;
-    }
-
-    const jsExpr = emit(expression);
-
-    return new Function("x", `${statements.join("\n")}\nreturn ${jsExpr};`); // x: { [varName]: number }
+    const t = new Float64Array(sharedSlot.size);
+    const input = new Float64Array(argNames.length); // used when x is an object
+    const toArray = x => {
+        if (Array.isArray(x) || ArrayBuffer.isView(x)) return x;
+        for (let i = 0; i < argNames.length; i++) input[i] = x[argNames[i]];
+        return input;
+    };
+    const run = x => {
+        const values = toArray(x);
+        const o = new Array(outputSize);
+        for (let i = 0; i < chunks.length; i++) chunks[i](values, t, o);
+        return o;
+    };
+    if (typeof shape === "number") return x => run(x)[0];
+    const isFlat = shape.every(entry => typeof entry === "number");
+    if (isFlat) return run;
+    const rebuild = (entry, o) => typeof entry === "number" ? o[entry] : entry.map(e => rebuild(e, o));
+    return x => rebuild(shape, run(x));
 }
 
 // =============================================================================

@@ -16,6 +16,7 @@ export * from "./EditDistance/index.js";
 export * from "./NDArray/index.js";
 export * from "./NMath/index.js";
 export * from "./NeuralNet/index.js";
+export * from "./MicroGPT/index.js";
 export * from "./DataScience/index.js";
 export * from "./Pca/index.js";
 export * from "./Graph/index.js";

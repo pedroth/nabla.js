@@ -230,3 +230,26 @@ test("single-variable complex derivative returns a complex scalar", () => {
 	const grad = expr.derivative().simplify();
 	expect(grad.type).toBe("complex");
 });
+
+test("compile reads objects or indexed arrays, in chunks too", () => {
+	const { realVar, real, exp, vec } = Symbolic;
+	const x = realVar("x");
+	const y = realVar("y");
+	let expr = x.mul(y);
+	for (let i = 0; i < 20; i++) expr = expr.add(exp(expr.mul(real(0.01))).mul(x));
+	const named = Symbolic.compile(expr)({ x: 0.3, y: -0.7 });
+	const argNames = ["y", "x"];
+	expect(Symbolic.compile(expr, { argNames })(new Float64Array([-0.7, 0.3]))).toBeCloseTo(named, 12);
+	expect(Symbolic.compile(expr, { argNames, chunkSize: 3 })([-0.7, 0.3])).toBeCloseTo(named, 12);
+
+	const vector = vec(expr, x.sub(y), real(2));
+	const compiled = Symbolic.compile(vector, { argNames, chunkSize: 2 });
+	const [a, b, c] = compiled([-0.7, 0.3]);
+	expect(a).toBeCloseTo(named, 12);
+	expect(b).toBeCloseTo(1, 12);
+	expect(c).toBe(2);
+
+	const gradient = Symbolic.compile(Symbolic.backward(expr), { argNames, chunkSize: 4 })([-0.7, 0.3]);
+	const namedGradient = Symbolic.compile(Symbolic.backward(expr))({ x: 0.3, y: -0.7 });
+	gradient.forEach((value, i) => expect(value).toBeCloseTo(namedGradient[i], 10));
+});

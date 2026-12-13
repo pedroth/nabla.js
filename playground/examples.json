@@ -326,5 +326,9 @@
     {
         "title": "MNIST PCA Metric MDS data projection",
         "path": "/playground/tests/mnist_pca_metric_mds_data_proj.json"
+    },
+    {
+        "title": "MicroGPT: next character prediction on the New Testament",
+        "path": "/playground/tests/microgpt_new_testament.json"
     }
 ]

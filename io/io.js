@@ -991,6 +991,17 @@ IO.raster = function (points, faces, options = {}) {
 };
 
 /**
+ * Loads a text asset.
+ * @param {string} path - Path to the text asset relative to the configured source.
+ * @returns {Promise<string>} File content.
+ */
+IO.loadText = async function (path) {
+    const key = `loadText_${path}`;
+    if (!IO._cache[key]) IO._cache[key] = await fetch(SOURCE + path).then(res => res.text());
+    return IO._cache[key];
+};
+
+/**
  * Loads vertices, normals, texture coordinates, and faces from an OBJ file.
  * @param {string} objPath - Path to the OBJ asset relative to the configured source.
  * @returns {Promise<object>} Parsed mesh data.
