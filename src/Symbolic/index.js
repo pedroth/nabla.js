@@ -1534,6 +1534,14 @@ function derivative(expression) {
 // The generated code is split into chunks of at most `chunkSize` statements: JS engines do not optimize very big functions
 // (V8 skips functions above ~60KB of bytecode), so big graphs (e.g. the gradient of a neural network layer) run several times
 // faster in chunks.
+//
+// Example: compile(realVar("x").add(realVar("y"))) generates a single chunk
+//   function (x, t, o) {
+//     const v0 = x[0] + x[1];
+//     o[0] = v0;
+//   }
+// (x: arguments, t: temporaries shared between chunks, o: outputs) and returns x => run(x)[0], where run converts x to
+// an array, runs every chunk in order and returns o.
 function compile(expression, { argNames = expression.vars.map(v => v.name), chunkSize = 1000 } = {}) {
     const { statements, shape, outputSize } = compileStatements(expression, argNames);
     const { chunks, sharedSize } = compileChunks(statements, chunkSize);
@@ -1559,11 +1567,14 @@ function compile(expression, { argNames = expression.vars.map(v => v.name), chun
 }
 
 // Turns an expression into a list of statements, one per distinct node of the graph, children before parents
-// (a node shared by several parents is computed once). A statement is { temp, output, parts }:
-//   temp:   index of the temporary it defines, or null when it writes an output;
-//   output: index in the flat outputs array (outputs only);
-//   parts:  pieces of code, strings or references { ref: temp } to other temporaries.
+// (a node shared by several parents is computed once). A statement is { kind, index, parts }:
+//   kind "temp":   defines the temporary v<index>;
+//   kind "output": writes the outputs array at o[index];
+//   parts: pieces of code, strings or references { ref: temp } to other temporaries.
 // shape mirrors the nesting of the output vectors, with output indices as leaves (a number for a scalar expression).
+const COMPILE_BINARY_OPS = { [TYPES.add]: "+", [TYPES.sub]: "-", [TYPES.mul]: "*", [TYPES.div]: "/" };
+const COMPILE_MATH_FNS = { [TYPES.exp]: "exp", [TYPES.log]: "log", [TYPES.cos]: "cos", [TYPES.sin]: "sin", [TYPES.tan]: "tan" };
+
 function compileStatements(expression, argNames) {
     const argIndex = new Map(argNames.map((name, i) => [name, i]));
     const tempIndex = new Map(); // expression node -> index of its temporary
@@ -1580,42 +1591,29 @@ function compileStatements(expression, argNames) {
             const parts = operation(expr); // emits the children first
             const temp = tempIndex.size;
             tempIndex.set(expr, temp);
-            statements.push({ temp, output: null, parts });
+            statements.push({ kind: "temp", index: temp, parts });
         }
         return { ref: tempIndex.get(expr) };
     }
 
-    const binary = (expr, op) => [emit(expr.left), ` ${op} `, emit(expr.right)];
-    const call = (expr, fn) => [`Math.${fn}(`, emit(expr.value), ")"];
+    const isVector = expr => expr.type === TYPES.vector || expr.type === TYPES.covector;
 
     // Returns the parts that compute expr from its children.
     function operation(expr) {
-        switch (expr.type) {
-            case TYPES.add: return binary(expr, "+");
-            case TYPES.sub: return binary(expr, "-");
-            case TYPES.mul: return binary(expr, "*");
-            case TYPES.div: return binary(expr, "/");
-            case TYPES.exp: return call(expr, "exp");
-            case TYPES.log: return call(expr, "log");
-            case TYPES.cos: return call(expr, "cos");
-            case TYPES.sin: return call(expr, "sin");
-            case TYPES.tan: return call(expr, "tan");
-            case TYPES.poly:
-            case TYPES.ratioPoly:
-                return [emit(expr.unFlat())];
-            case TYPES.vector:
-            case TYPES.covector:
-                throw new Error("compile supports vectors only as outputs, not inside other expressions");
-            default:
-                throw new Error(`Unsupported expression type in compile: ${expr.type}`);
-        }
+        const op = COMPILE_BINARY_OPS[expr.type];
+        if (op) return [emit(expr.left), ` ${op} `, emit(expr.right)];
+        const fn = COMPILE_MATH_FNS[expr.type];
+        if (fn) return [`Math.${fn}(`, emit(expr.value), ")"];
+        if (expr.type === TYPES.poly || expr.type === TYPES.ratioPoly) return [emit(expr.unFlat())];
+        if (isVector(expr)) throw new Error("compile supports vectors only as outputs, not inside other expressions");
+        throw new Error(`Unsupported expression type in compile: ${expr.type}`);
     }
 
     let outputSize = 0;
     function outputShape(expr) {
-        if (expr.type === TYPES.vector || expr.type === TYPES.covector) return expr.components.map(outputShape);
+        if (isVector(expr)) return expr.components.map(outputShape);
         const parts = [emit(expr)];
-        statements.push({ temp: null, output: outputSize, parts });
+        statements.push({ kind: "output", index: outputSize, parts });
         return outputSize++;
     }
     const shape = outputShape(expression);
@@ -1631,7 +1629,7 @@ function compileChunks(statements, chunkSize) {
     const isRef = part => typeof part !== "string";
 
     const definingChunk = new Map(); // temp -> chunk that defines it
-    statements.forEach(({ temp }, i) => { if (temp !== null) definingChunk.set(temp, chunkOf(i)); });
+    statements.forEach(({ kind, index }, i) => { if (kind === "temp") definingChunk.set(index, chunkOf(i)); });
 
     const sharedSlot = new Map(); // temp read by another chunk -> its index in t
     statements.forEach(({ parts }, i) => parts.forEach(part => {
@@ -1643,11 +1641,11 @@ function compileChunks(statements, chunkSize) {
         if (!isRef(part)) return part;
         return definingChunk.get(part.ref) === chunk ? `v${part.ref}` : `t[${sharedSlot.get(part.ref)}]`;
     };
-    const toLine = ({ temp, output, parts }, chunk) => {
+    const toLine = ({ kind, index, parts }, chunk) => {
         const code = parts.map(part => render(part, chunk)).join("");
-        if (temp === null) return `o[${output}] = ${code};`;
-        const line = `const v${temp} = ${code};`;
-        return sharedSlot.has(temp) ? `${line}\nt[${sharedSlot.get(temp)}] = v${temp};` : line;
+        if (kind === "output") return `o[${index}] = ${code};`;
+        const line = `const v${index} = ${code};`;
+        return sharedSlot.has(index) ? `${line}\nt[${sharedSlot.get(index)}] = v${index};` : line;
     };
 
     const chunks = [];
