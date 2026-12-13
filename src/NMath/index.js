@@ -43,7 +43,7 @@ function complex(realPart, imagPart) {
         ans.real.value * other.imag.value + ans.imag.value * other.real.value
     );
     ans.div = (other) => {
-        const denominator = ans.mul(other.conj()).real.value; // |other|^2
+        const denominator = other.mul(other.conj()).real.value; // |other|^2
         if (denominator === 0) throw Error("division by zero");
         return ans.mul(other.conj()).mul(complex(1 / denominator, 0));
     }
@@ -70,7 +70,7 @@ function dual(realPart, dualPart) {
         ans.real.value * other.dual.value + ans.dual.value * other.real.value
     );
     ans.div = (other) => {
-        const denominator = ans.mul(other.conj()).real.value; // |other|^2
+        const denominator = other.mul(other.conj()).real.value; // |other|^2
         if (denominator === 0) throw Error("division by zero");
         return ans.mul(other.conj()).mul(dual(1 / denominator, 0));
     }
@@ -222,6 +222,7 @@ vec.fromArray = (components) => {
 
     ans.equals = (other) => {
         if (!other || other.type !== TYPES.vector) return false;
+        if (ans.components.length !== other.components.length) return false;
         for (let i = 0; i < ans.components.length; i++) {
             if (ans.components[i] !== other.components[i]) return false;
         }
@@ -524,8 +525,8 @@ const SAMPLERS = {
     gaussian,
 };
 
-// options.distribution: "uniform" (default, [0,1)), "gaussian" (N(0,1)), "rademacher" (+-1)
-mat.random = (rows, cols, { distribution = SAMPLERS.uniform } = {}) => {
+// options.distribution: "uniform" (default, [0,1)), "gaussian" (N(0,1))
+mat.random = (rows, cols, { distribution = "uniform" } = {}) => {
     const sample = SAMPLERS[distribution];
     if (!sample) throw Error(`Unknown distribution: ${distribution}`);
     const data = new Array(rows * cols);

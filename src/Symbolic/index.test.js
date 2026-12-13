@@ -190,7 +190,10 @@ test("ratioPoly derivative uses quotient rule directly", () => {
 	const expr = x.div(y).simplify();
 
 	expect(expr.type).toBe("ratioPoly");
-	expect(expr.derivative().simplify().toString()).toBe("covec((y) / (y^{2}), (-x) / (y^{2}))");
+	const grad = expr.derivative().simplify();
+	expect(grad.toString()).toBe("covec((1) / (y), (-x) / (y^{2}))");
+	// d(x/y)/dx = 1/y, d(x/y)/dy = -x/y^2 at (x, y) = (6, 2)
+	expect(grad.components.map(c => c.eval({ x: 6, y: 2 }).toString())).toEqual(["0.5", "-1.5"]);
 });
 
 test("ratioPoly eval computes numeric values directly", () => {
@@ -227,8 +230,13 @@ test("single-variable complex derivative returns a complex scalar", () => {
 	const x = Symbolic.realVar("x");
 	const expr = Symbolic.complex(x.mul(x), x);
 
+	// d(x^2 + ix)/dx = 2x + i, a single scalar rather than a covector.
+	// simplify flattens complex expressions into polys with complex coefficients.
 	const grad = expr.derivative().simplify();
-	expect(grad.type).toBe("complex");
+	expect(grad.type).not.toBe("covector");
+	const value = grad.eval({ x: 3 });
+	expect(value.type).toBe("complex");
+	expect(value.toString()).toBe("(6 + i)");
 });
 
 test("compile reads objects or indexed arrays, in chunks too", () => {

@@ -72,20 +72,29 @@ test("removing a missing vertex leaves the graph unchanged", () => {
     expect(graph.getVertices().map(vertex => vertex.id)).toEqual(["first"]);
 });
 
-test("knn creates directed weighted edges to each vertex's nearest neighbors", () => {
+test("knn creates symmetric weighted edges to each vertex's nearest neighbors", () => {
     const points = [0, 1, 3, 8];
     const graph = Graph.knn(points, 2, (left, right) => Math.abs(left - right));
 
     expect(graph.getVertices()).toHaveLength(4);
-    expect(graph.getVertex(0).point).toBe(0);
+    expect(graph.getVertex(0).vertex).toBe(0);
+    expect(graph.getVertex(3).vertex).toBe(8);
     expect(graph.getNeighbors(0)).toEqual(["1", "2"]);
     expect(graph.getEdge(0, 1).weight).toBe(1);
     expect(graph.getEdge(0, 2).weight).toBe(3);
-    expect(graph.getNeighbors(1)).toEqual(["0", "2"]);
     expect(graph.getEdge(1, 2).weight).toBe(2);
-    expect(graph.getNeighbors(2)).toEqual(["0", "1"]);
+    // 8 picks 3 and 1 as nearest; edges are mirrored so 1 and 3 also gain 8 as a neighbor
     expect(graph.getNeighbors(3)).toEqual(["1", "2"]);
-    expect(graph.getEdges()).toHaveLength(8);
+    expect(graph.getNeighbors(1)).toEqual(["0", "2", "3"]);
+    expect(graph.getNeighbors(2)).toEqual(["0", "1", "3"]);
+    expect(graph.getEdge(3, 1).weight).toBe(7);
+    expect(graph.getEdge(1, 3).weight).toBe(7);
+    graph.getEdges().forEach(edge => {
+        const [i, j] = edge.id.split("_");
+        expect(graph.getEdge(j, i).weight).toBe(edge.weight);
+    });
+    // undirected pairs {0,1}, {0,2}, {1,2}, {1,3}, {2,3}, each stored in both directions
+    expect(graph.getEdges()).toHaveLength(10);
 });
 
 test("knn caps k at available neighbors and supports zero", () => {
@@ -107,15 +116,12 @@ test("knn validates k and the distance function", () => {
 });
 
 test("laplacian is D - W with weights computed from vertices", () => {
+    // knn with k = 1 connects 0-1 and 3-1, mirrored into an undirected graph
     const graph = Graph.knn([0, 1, 3], 1, (a, b) => Math.abs(a - b));
-    const L = graph.laplacian((u, v) => Math.abs(u.point - v.point));
+    const L = graph.laplacian((u, v) => Math.abs(u.vertex - v.vertex));
 
     expect(L.shape).toEqual([3, 3]);
-    expect(L.data).toEqual([
-        1, -1, 0,
-        -1, 1, 0,
-        0, -2, 2
-    ]);
+    expect(L.toString()).toBe("[[1, -1, 0], [-1, 3, -2], [0, -2, 2]]");
     for (let i = 0; i < 3; i++) {
         let rowSum = 0;
         for (let j = 0; j < 3; j++) rowSum += L.get(i, j);
@@ -127,7 +133,7 @@ test("laplacian uses unit weights by default", () => {
     const graph = new Graph();
     graph.addVertex("a").addVertex("b").addEdge("a", "b").addEdge("b", "a");
 
-    expect(graph.laplacian().data).toEqual([1, -1, -1, 1]);
+    expect(graph.laplacian().toString()).toBe("[[1, -1], [-1, 1]]");
 });
 
 test("gradient factors the weighted graph laplacian", () => {
