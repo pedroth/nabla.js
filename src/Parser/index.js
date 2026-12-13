@@ -175,5 +175,5 @@ const ParserExpObj = {
     tokenize,
     builder: Parser.builder
 };
-export default ParserExpObj;
+export { ParserExpObj as Parser };
 

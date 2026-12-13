@@ -35,6 +35,7 @@ import { Maybe } from "../Maybe/index.js";
  *     sub(other: expression) => expression
  *     mul(other: expression) => expression
  *     div(denominator: expression) => expression
+ *     prod(other: expression) => expression   — same as mul for scalars; tensor product for vec/covec
  *
  *     flat() => poly | ratioPoly | vec | covec
  *     simplify() => poly | ratioPoly | expression
@@ -361,6 +362,7 @@ function real(value) {
     ans.add = (other) => add(ans, other);
     ans.sub = (other) => sub(ans, other);
     ans.mul = (other) => mul(ans, other);
+    ans.prod = ans.mul;
     ans.div = (denominator) => div(ans, denominator);
 
     ans.flat = () => poly(new Map([["", ans]]));
@@ -391,6 +393,7 @@ function realVar(name, isParam = false) {
     ans.add = (other) => add(ans, other);
     ans.sub = (other) => sub(ans, other);
     ans.mul = (other) => mul(ans, other);
+    ans.prod = ans.mul;
     ans.div = (denominator) => div(ans, denominator);
 
     ans.flat = () => poly(new Map([[name, real(1)]]), ans.vars);
@@ -438,6 +441,7 @@ function complex(realPart, imagPart) {
     ans.add = (other) => add(ans, other);
     ans.sub = (other) => sub(ans, other);
     ans.mul = (other) => mul(ans, other);
+    ans.prod = ans.mul;
     ans.div = (denominator) => div(ans, denominator);
 
     ans.conj = () => complex(ans.real, mul(ans.imag, real(-1)));
@@ -518,6 +522,7 @@ function binaryOp({ name, symbol }, left, right) {
     ans.add = (other) => add(ans, other);
     ans.sub = (other) => sub(ans, other);
     ans.mul = (other) => mul(ans, other);
+    ans.prod = ans.mul;
     ans.div = (denominator) => div(ans, denominator);
 
     ans.flat = () => {
@@ -1193,6 +1198,7 @@ function singleArgFunc({ name }, arg) {
     ans.add = (other) => add(ans, other);
     ans.sub = (other) => sub(ans, other);
     ans.mul = (other) => mul(ans, other);
+    ans.prod = ans.mul;
     ans.div = (denominator) => div(ans, denominator);
 
     ans.flat = () => {

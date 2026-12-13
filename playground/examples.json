@@ -52,6 +52,10 @@
         "path": "/playground/tests/edit_distance.json"
     },
     {
+        "title": "Parser: Symbolic calculator",
+        "path": "/playground/tests/parser_calculator.json"
+    },
+    {
         "title": "Regressions",
         "path": "/playground/tests/regression.json"
     },
