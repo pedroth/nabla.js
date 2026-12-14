@@ -55,9 +55,17 @@ function complex(realPart, imagPart) {
     ans.neg = () => complex(-ans.real.value, -ans.imag.value);
     ans.conj = () => complex(ans.real.value, -ans.imag.value);
     ans.equals = (other) => other.type === TYPES.complex && ans.real.value === other.real.value && ans.imag.value === other.imag.value;
-    ans.toString = () => `${ans.real.value} + ${ans.imag.value}i`;
-    ans.toVisual = () => ({ type: "latex", value: `${ans.real.value} + ${ans.imag.value}\\imath` });
+    ans.toString = () => formatTwoPart(ans.real.value, ans.imag.value, "i");
+    ans.toVisual = () => ({ type: "latex", value: formatTwoPart(ans.real.value, ans.imag.value, "\\imath") });
     return ans;
+}
+// formats a + b * unit, omitting zero parts and unit coefficients (e.g. "-1", "i", "1 - 2i")
+function formatTwoPart(a, b, unit) {
+    if (b === 0) return `${a}`;
+    const sign = b < 0 ? "-" : "+";
+    const term = Math.abs(b) === 1 ? unit : `${Math.abs(b)}${unit}`;
+    if (a === 0) return b < 0 ? `-${term}` : term;
+    return `${a} ${sign} ${term}`;
 }
 complex.random = () => complex(Math.random(), Math.random());
 
@@ -82,8 +90,8 @@ function dual(realPart, dualPart) {
     ans.neg = () => dual(-ans.real.value, -ans.dual.value);
     ans.conj = () => dual(ans.real.value, -ans.dual.value);
     ans.equals = (other) => other.type === TYPES.dual && ans.real.value === other.real.value && ans.dual.value === other.dual.value;
-    ans.toString = () => `${ans.real.value} + ${ans.dual.value}\\epsilon`;
-    ans.toVisual = () => ({ type: "latex", value: `${ans.real.value} + ${ans.dual.value}\\epsilon` });
+    ans.toString = () => formatTwoPart(ans.real.value, ans.dual.value, "\\epsilon");
+    ans.toVisual = () => ({ type: "latex", value: formatTwoPart(ans.real.value, ans.dual.value, "\\epsilon") });
     return ans;
 }
 dual.random = () => dual(Math.random(), Math.random());
