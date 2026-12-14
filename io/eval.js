@@ -155,7 +155,11 @@ async function renderControl(control) {
         const controlRow = DOM.of("div").addClass("ui-slider-control");
         const title = DOM.of("span").inner(options.title ?? "");
         const value = DOM.of("span").addClass("ui-slider-value");
-        const formatValue = value => Number(value).toFixed(2);
+        // decimals from the order of magnitude of the step (0.0001 gives 4), at least 2; a computed step such as
+        // max / 100 has no short decimal form, so its exact digits are not used
+        const step = Number(options.step ?? 0.01);
+        const stepDecimals = step > 0 ? Math.ceil(-Math.log10(step) - 1e-9) : 2;
+        const formatValue = value => Number(value).toFixed(Math.min(20, Math.max(2, stepDecimals)));
         const slider = DOM.of("input")
             .attr("type", "range")
             .attr("min", options.min ?? 0)
