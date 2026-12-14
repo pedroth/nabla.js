@@ -1,6 +1,6 @@
-import { Maybe } from "../Maybe";
-import { NArray } from "../NArray";
-import { Pair } from "../Pair";
+import { Maybe } from "../Maybe/index.js";
+import { NArray } from "../NArray/index.js";
+import { Pair } from "../Pair/index.js";
 
 // TreeNode :: () |
 //             { 

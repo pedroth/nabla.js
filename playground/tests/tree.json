@@ -1,0 +1,10 @@
+[
+    {"input":"new Tree().put(5, \"five\").put(2, \"two\").put(8, \"eight\").get(2).orElse();"},
+    {"input":"new Tree().put(5, \"five\").get(3).orElse(() => \"key not found\");"},
+    {"input":"new Tree().put(5, \"five\").put(5, \"FIVE\").get(5).orElse();"},
+    {"input":"new Tree().put(1, \"a\").put(2, \"b\").put(3, \"c\").size();"},
+    {"input":"new Tree().put(3, \"c\").put(1, \"a\").put(2, \"b\").has(2);"},
+    {"input":"(() => { const t = new Tree(); [7, 3, 9, 1, 5, 8, 2].forEach(x => t.put(x, x * 10)); return t.getEntries().map(p => p.left()).toString(); })();"},
+    {"input":"(() => { const t = new Tree((a, b) => a.localeCompare(b)); [\"pear\", \"apple\", \"fig\", \"banana\"].forEach(w => t.put(w, w.length)); return t.getEntries().map(p => p.toString()).toString(); })();"},
+    {"input":"(() => { const t = new Tree(); for (let i = 0; i < 1023; i++) t.put(i, i); const depth = n => n === null ? 0 : 1 + Math.max(depth(n.left), depth(n.right)); return `size: ${t.size()}, depth: ${depth(t.root)} (a naive BST with sorted inserts would have depth 1023)`; })();"}
+]

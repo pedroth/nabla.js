@@ -48,6 +48,22 @@
         "path": "/playground/tests/queue.json"
     },
     {
+        "title": "Stack data structure",
+        "path": "/playground/tests/stack.json"
+    },
+    {
+        "title": "Priority queue (binary heap)",
+        "path": "/playground/tests/priority_queue.json"
+    },
+    {
+        "title": "HashMap",
+        "path": "/playground/tests/hashmap.json"
+    },
+    {
+        "title": "Tree (randomized binary search tree)",
+        "path": "/playground/tests/tree.json"
+    },
+    {
         "title": "Edit distance",
         "path": "/playground/tests/edit_distance.json"
     },

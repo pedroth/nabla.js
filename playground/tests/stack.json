@@ -1,0 +1,10 @@
+[
+    {"input":"new Stack().push(1).push(2).push(3).peek().orElse();"},
+    {"input":"(() => { const s = new Stack().push(\"a\").push(\"b\").push(\"c\"); return s.pop().orElse(); })();"},
+    {"input":"(() => { const s = new Stack().push(1).push(2).push(3); s.pop(); return s.peek().orElse(); })();"},
+    {"input":"new Stack().push(1).push(2).push(3).size();"},
+    {"input":"new Stack().isEmpty();"},
+    {"input":"new Stack().pop().orElse(() => \"stack is empty\");"},
+    {"input":"(() => { const s = new Stack(); \"hello\".split(\"\").forEach(c => s.push(c)); let out = \"\"; while (!s.isEmpty()) out += s.pop().orElse(); return out; })();"},
+    {"input":"(() => { const balanced = str => { const s = new Stack(); const pairs = { \")\": \"(\", \"]\": \"[\", \"}\": \"{\" }; for (const c of str) { if (\"([{\".includes(c)) s.push(c); else if (c in pairs && s.pop().orElse(() => null) !== pairs[c]) return false; } return s.isEmpty(); }; return [balanced(\"{[()()]}\"), balanced(\"([)]\"), balanced(\"((\")]; })();"}
+]

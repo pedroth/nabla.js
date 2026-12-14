@@ -1,0 +1,10 @@
+[
+    {"input":"new HashMap().put(\"a\", 1).put(\"b\", 2).get(\"a\").orElse();"},
+    {"input":"new HashMap().put(\"a\", 1).get(\"z\").orElse(() => \"key not found\");"},
+    {"input":"new HashMap().put(\"a\", 1).put(\"a\", 42).get(\"a\").orElse();"},
+    {"input":"new HashMap().put(\"a\", 1).put(\"b\", 2).has(\"b\");"},
+    {"input":"new HashMap().put(\"a\", 1).put(\"b\", 2).del(\"a\").size();"},
+    {"input":"new HashMap().put(\"x\", 10).put(\"y\", 20).put(\"z\", 30).getEntries().map(p => p.toString()).join(\", \");"},
+    {"input":"(() => { const words = \"the quick fox jumps over the lazy dog the end\".split(\" \"); const counts = new HashMap(); words.forEach(w => counts.put(w, counts.get(w).orElse(() => 0) + 1)); return counts.get(\"the\").orElse(); })();"},
+    {"input":"(() => { const m = new HashMap(); for (let i = 0; i < 100; i++) m.put(i, i * i); return `size: ${m.size()}, capacity: ${m.capacity}, 7^2 = ${m.get(7).orElse()}`; })();"}
+]
