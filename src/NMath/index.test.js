@@ -428,6 +428,23 @@ test("sparse matrix get, element-wise operations and conversion to dense", () =>
     expect(a.scale(3).toString()).toBe("[[3, 0], [0, 6]]");
 });
 
+test("sparse element-wise operations keep only the non-zero entries", () => {
+    const a = NMath.smat.builder(2, 2).set(0, 0, 1).set(1, 1, 2).build();
+    const b = NMath.smat.builder(2, 2).set(0, 1, 3).set(1, 1, 2).build();
+
+    expect(a.sub(b).indices).toEqual([0, 1]); // 2 - 2 cancels at (1, 1)
+    expect(a.mul(b).toString()).toBe("[[0, 0], [0, 4]]");
+    expect(a.scale(0).indices).toEqual([]);
+    expect(NMath.smat.diag([1, 2]).toString()).toBe("[[1, 0], [0, 2]]");
+    expect(NMath.smat.diag(NMath.vec(1, 2)).add(b).toString()).toBe("[[1, 3], [0, 4]]");
+
+    // a large sparse sum only visits the non-zero entries
+    const n = 100000;
+    const sum = NMath.smat.diag(new Array(n).fill(1)).scale(2).add(NMath.smat.diag(new Array(n).fill(3)));
+    expect(sum.indices.length).toBe(n);
+    expect(sum.get(n - 1, n - 1)).toBe(5);
+});
+
 test("sparse matrix product matches the dense product", () => {
     const a = NMath.smat.builder(2, 3).set(0, 0, 1).set(0, 2, 2).set(1, 1, 3).build();
     const b = NMath.smat.builder(3, 2).set(0, 1, 4).set(1, 0, 5).set(2, 0, 6).build();

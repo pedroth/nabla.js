@@ -304,8 +304,8 @@
         "path": "/playground/tests/point_cloud_uniformization_II.json"
     },
     {
-        "title": "Point cloud tangent-point repulsion",
-        "path": "/playground/tests/point_cloud_tangent_point_repulsion.json"
+        "title": "Mesh uniformization",
+        "path": "/playground/tests/mesh_uniformization.json"
     },
     {
         "title": "Point cloud heat method parameterization",

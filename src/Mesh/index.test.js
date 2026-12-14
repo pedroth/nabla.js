@@ -91,6 +91,45 @@ test("Hodge stars are positive and star0 adds up to the surface area", () => {
     expect([...mesh.star1].every(x => x > 0)).toBe(true);
 });
 
+test("area adds up the faces", () => {
+    expect(tetrahedron().area()).toBeCloseTo(3 / 2 + Math.sqrt(3) / 2, 10);
+});
+
+test("laplacian0Form is symmetric with rows adding up to zero and gives L0 = star0^-1 W", () => {
+    const mesh = torus();
+    const W = mesh.laplacian0Form();
+    const f = random(mesh.vertexCount);
+    const g = random(mesh.vertexCount);
+
+    expect(W.prodVec(f).dot(g)).toBeCloseTo(W.prodVec(g).dot(f), 10);
+    expect(W.prodVec(vec.fromArray(new Array(mesh.vertexCount).fill(1))).length()).toBeCloseTo(0, 10);
+    expect(W.prodVec(f).dot(f)).toBeGreaterThan(0);
+    // L0 f = delta1 d0 f
+    const L0f = mesh.delta1(mesh.d0(f));
+    const Wf = W.prodVec(f).components;
+    L0f.components.forEach((x, v) => expect(x).toBeCloseTo(Wf[v] / mesh.star0[v], 10));
+});
+
+test("volume of a tetrahedron and of a torus", () => {
+    expect(tetrahedron().volume()).toBeCloseTo(1 / 6, 10);
+    // a fine torus of radii 2 and 1 approaches 2 pi^2 R r^2, from below as the faces cut inside
+    const volume = torus(96, 64).volume();
+    expect(volume).toBeLessThan(4 * Math.PI ** 2);
+    expect(volume).toBeGreaterThan(0.99 * 4 * Math.PI ** 2);
+});
+
+test("volume gradient matches finite differences", () => {
+    const vertices = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]];
+    const faces = [[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]];
+    const gradient = Mesh.new(vertices, faces).volumeGradient();
+    const h = 1e-6;
+    vertices.forEach((_, i) => [0, 1, 2].forEach(d => {
+        const moved = sign => vertices.map((p, j) => p.map((x, k) => x + (j === i && k === d ? sign * h : 0)));
+        const derivative = (Mesh.new(moved(1), faces).volume() - Mesh.new(moved(-1), faces).volume()) / (2 * h);
+        expect(gradient[i].components[d]).toBeCloseTo(derivative, 8);
+    }));
+});
+
 test("d1 d0 = 0, delta1 delta2 = 0 and L1 is self adjoint and positive semidefinite", () => {
     const mesh = torus();
     const [a, b] = [random(mesh.edgeCount), random(mesh.edgeCount)];

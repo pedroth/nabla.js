@@ -152,6 +152,39 @@ Mesh.new = function (vertices, faces) {
     ans.eulerCharacteristic = () => n - edgeCount + m;
     ans.edgeIndex = (i, j) => edgeIndex.get(Math.min(i, j) * n + Math.max(i, j));
 
+    // surface area, the sum of the face areas
+    ans.area = () => area.reduce((sum, a) => sum + a, 0);
+
+    const vertexVector = i => vec.fromArray(positions[i]);
+    const cross = (u, v) => {
+        const [a, b] = [u.components, v.components];
+        return vec(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]);
+    };
+
+    /**
+     * Signed volume enclosed by the mesh, V = 1/6 sum over faces x_a . (x_b x x_c): the sum of the signed volumes of the
+     * tetrahedra between the origin and each face. It does not depend on the origin when the surface is closed, and it is
+     * positive when the faces are counterclockwise seen from outside (normals pointing out).
+     * @returns {number}
+     */
+    ans.volume = () => triangles.reduce((sum, [a, b, c]) => sum + vertexVector(a).dot(cross(vertexVector(b), vertexVector(c))) / 6, 0);
+
+    /**
+     * Gradient of the signed volume with respect to every vertex: each face adds x_b x x_c / 6 to a, and the cyclic
+     * permutations to b and c. On a closed surface it is a third of the area weighted normals of the faces around the vertex.
+     * @returns {vec[]} one 3D vector per vertex
+     */
+    ans.volumeGradient = () => {
+        const gradient = Array.from({ length: n }, () => vec.zero(3));
+        for (const [a, b, c] of triangles) {
+            const [xa, xb, xc] = [vertexVector(a), vertexVector(b), vertexVector(c)];
+            gradient[a] = gradient[a].add(cross(xb, xc).scale(1 / 6));
+            gradient[b] = gradient[b].add(cross(xc, xa).scale(1 / 6));
+            gradient[c] = gradient[c].add(cross(xa, xb).scale(1 / 6));
+        }
+        return gradient;
+    };
+
     /**
      * Splits each triangle into four, sharing one midpoint per edge.
      * The original mesh is not modified and the new faces retain its winding.
@@ -175,6 +208,34 @@ Mesh.new = function (vertices, faces) {
     ans.delta1 = omega => Delta1.prodVec(omega);
     ans.delta2 = eta => Delta2.prodVec(eta);
     ans.laplacian1Form = omega => ans.d0(ans.delta1(omega)).add(ans.delta2(ans.d1(omega)));
+
+    /**
+     * Laplacian on vertices (0-forms) as a symmetric matrix W, from the Dirichlet energy of a function f on the vertices:
+     *
+     *   E(f) = 1/2 (d0 f)^T star1 (d0 f) = 1/2 f^T B1 star1 B1^T f, so W = B1 star1 B1^T
+     *
+     * which is the classical weighted graph Laplacian of the edges, with weights w_ij = star1 of the edge ij:
+     *
+     *   E(f) = 1/2 sum over edges ij of w_ij (f_i - f_j)^2,   (W f)_i = sum over the neighbors j of i of w_ij (f_i - f_j)
+     *
+     * B1^T takes the differences along the edges, star1 weights them by the geometry and B1 adds them back on the vertices.
+     * W is symmetric positive semidefinite and its rows add up to zero; L0 = delta1 d0 = star0^-1 W is the Laplacian
+     * as an operator, symmetric for the star0 inner product only.
+     * It is built from the edges, as the sparse product of smat would visit every entry.
+     * @returns {smat} n x n sparse matrix
+     */
+    ans.laplacian0Form = () => {
+        const builder = smat.builder(n, n);
+        const diagonal = new Float64Array(n);
+        edgeVertices.forEach(([tail, head], e) => {
+            diagonal[tail] += star1[e];
+            diagonal[head] += star1[e];
+            builder.set(tail, head, -star1[e]);
+            builder.set(head, tail, -star1[e]);
+        });
+        diagonal.forEach((d, v) => builder.set(v, v, d));
+        return builder.build();
+    };
 
     // inner product of two 1-forms
     ans.dot1 = (a, b) => a.mul(star1Vector).dot(b);
@@ -223,18 +284,9 @@ Mesh.new = function (vertices, faces) {
             }
         }
         if (reached.some(x => !x)) throw new Error("spectral parameterization needs a connected mesh");
-        // entries of S: an edge adds star1 / star0 to the diagonal of its end points and -star1 / sqrt(star0 star0) between them
-        const stiffness = smat.builder(n, n);
-        const diagonal = new Float64Array(n);
-        edgeVertices.forEach(([tail, head], e) => {
-            const w = star1[e] / Math.sqrt(star0[tail] * star0[head]);
-            diagonal[tail] += star1[e] / star0[tail];
-            diagonal[head] += star1[e] / star0[head];
-            stiffness.set(tail, head, -w);
-            stiffness.set(head, tail, -w);
-        });
-        diagonal.forEach((d, v) => stiffness.set(v, v, d));
-        const { eigenvalues, eigenvectors } = stiffness.build().eigen({ maxFirst: false, k: k + 1, maxIterations, tolerance, momentum });
+        // S = star0^-1/2 W star0^-1/2, scaling the entries of W
+        const S = ans.laplacian0Form().map((x, i, j) => x / Math.sqrt(star0[i] * star0[j]));
+        const { eigenvalues, eigenvectors } = S.eigen({ maxFirst: false, k: k + 1, maxIterations, tolerance, momentum });
         const star0InverseSqrt = vec.fromArray(Array.from(star0, x => 1 / Math.sqrt(x)));
         return {
             eigenvalues: eigenvalues.slice(1),

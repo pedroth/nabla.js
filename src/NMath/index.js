@@ -593,44 +593,26 @@ function smat(nzvalues, indices, shape) {
         return 0;
     };
 
-    ans.add = (other) => {
+    // element-wise operations visit the non-zero entries only: op(0, 0) = 0 for add, sub and mul,
+    // so the entries that are zero in both matrices stay zero
+    const elementWise = (other, op, union) => {
         if (!other || other.type !== TYPES.smatrix) throw Error("Incompatible matrix");
         if (ans.shape[0] !== other.shape[0] || ans.shape[1] !== other.shape[1]) throw Error("Incompatible matrix shape");
-        const n = ans.rows * ans.cols;
+        const left = new Map(ans.indices.map((index, k) => [index, ans.nzvalues[k]]));
+        const right = new Map(other.indices.map((index, k) => [index, other.nzvalues[k]]));
+        const indices = union ? new Set([...left.keys(), ...right.keys()]) : [...left.keys()].filter(index => right.has(index));
         const builder = smat.builder(ans.rows, ans.cols);
-        for (let k = 0; k < n; k++) {
-            const i = Math.floor(k / ans.cols);
-            const j = k % ans.cols;
-            builder.set(i, j, ans.get(i, j) + other.get(i, j));
+        for (const index of indices) {
+            builder.set(Math.floor(index / ans.cols), index % ans.cols, op(left.get(index) ?? 0, right.get(index) ?? 0));
         }
         return builder.build();
     };
 
-    ans.sub = (other) => {
-        if (!other || other.type !== TYPES.smatrix) throw Error("Incompatible matrix");
-        if (ans.shape[0] !== other.shape[0] || ans.shape[1] !== other.shape[1]) throw Error("Incompatible matrix shape");
-        const n = ans.rows * ans.cols;
-        const builder = smat.builder(ans.rows, ans.cols);
-        for (let k = 0; k < n; k++) {
-            const i = Math.floor(k / ans.cols);
-            const j = k % ans.cols;
-            builder.set(i, j, ans.get(i, j) - other.get(i, j));
-        }
-        return builder.build();
-    };
+    ans.add = (other) => elementWise(other, (a, b) => a + b, true);
 
-    ans.mul = (other) => {
-        if (!other || other.type !== TYPES.smatrix) throw Error("Incompatible matrix");
-        if (ans.shape[0] !== other.shape[0] || ans.shape[1] !== other.shape[1]) throw Error("Incompatible matrix shape");
-        const n = ans.rows * ans.cols;
-        const builder = smat.builder(ans.rows, ans.cols);
-        for (let k = 0; k < n; k++) {
-            const i = Math.floor(k / ans.cols);
-            const j = k % ans.cols;
-            builder.set(i, j, ans.get(i, j) * other.get(i, j));
-        }
-        return builder.build();
-    };
+    ans.sub = (other) => elementWise(other, (a, b) => a - b, true);
+
+    ans.mul = (other) => elementWise(other, (a, b) => a * b, false);
 
     ans.div = (other) => {
         if (!other || other.type !== TYPES.smatrix) throw Error("Incompatible matrix");
@@ -648,11 +630,8 @@ function smat(nzvalues, indices, shape) {
     ans.scale = (field) => {
         if (typeof field !== "number") throw Error("Invalid field for scaling");
         const builder = smat.builder(ans.rows, ans.cols);
-        for (let i = 0; i < ans.rows; i++) {
-            for (let j = 0; j < ans.cols; j++) {
-                builder.set(i, j, ans.get(i, j) * field);
-            }
-        }
+        const { rowOf, colOf } = coordinates();
+        ans.nzvalues.forEach((x, k) => builder.set(rowOf[k], colOf[k], x * field));
         return builder.build();
     };
 
@@ -821,6 +800,14 @@ function smat(nzvalues, indices, shape) {
 
     return ans;
 }
+
+// square matrix with the given values on the diagonal
+smat.diag = (values) => {
+    const diagonal = Array.from(values?.toArray?.() ?? values);
+    const builder = smat.builder(diagonal.length, diagonal.length);
+    diagonal.forEach((x, i) => builder.set(i, i, x));
+    return builder.build();
+};
 
 smat.builder = (rows, cols) => {
     const nzvalues = [];

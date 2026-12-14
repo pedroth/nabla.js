@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import ParserExpObj from "./index.js";
+import {Parser} from "./index.js";
 
-const { builder, rule, symbol, or, dot, token, tokenize, epsilon } = ParserExpObj;
+const { builder, rule, symbol, or, dot, token, tokenize, epsilon } = Parser;
 
 test("Parse S => bS | a", () => {
     const parser = builder()
