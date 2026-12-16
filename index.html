@@ -119,7 +119,8 @@
             font-size: 1.1rem;
         }
 
-        .playground-gallery video {
+        .playground-gallery video,
+        .playground-gallery img {
             display: block;
             width: 100%;
             aspect-ratio: 4 / 3;
@@ -241,13 +242,23 @@
         return video;
     };
 
+    const createImage = src => {
+        const image = document.createElement('img');
+        image.loading = "lazy";
+        image.alt = ""; // decorative, the card title follows
+        image.src = SOURCE + src;
+        return image;
+    };
+
+    const createMedia = src => src.endsWith(".mp4") ? createVideo(src) : createImage(src);
+
     fetch(SOURCE + '/playground/examples.json')
         .then(response => response.json())
         .then(examples => {
             examples.forEach((example, index) => {
                 const a = document.createElement('a');
                 a.href = `playground/#example=${index}`;
-                if (example.media) a.appendChild(createVideo(example.media));
+                if (example.media) a.appendChild(createMedia(example.media));
                 a.append(example.title || `Example ${index}`);
                 grid.appendChild(a);
             });

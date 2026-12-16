@@ -175,7 +175,7 @@ IO.paintMNIST = function (mnistSamples, scale = 10) {
  * @param {number} samples - Maximum number of faces to load.
  * @returns {Promise<Float32Array[]>} Interleaved RGB values in [0, 1].
  */
-IO.loadCelebrityFaces = async function (samples = 200) {
+IO.loadCelebrityFaces = async function (samples = 1000) {
     if (!Number.isInteger(samples) || samples < 1) {
         throw new Error("samples must be a positive integer");
     }

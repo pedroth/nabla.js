@@ -341,74 +341,92 @@
     },
     {
         "title": "Math test",
-        "path": "/playground/tests/math_test.json"
+        "path": "/playground/tests/math_test.json",
+        "media": "/playground/media/math_test.webp"
     },
     {
         "title": "Symbolic expressions",
-        "path": "/playground/tests/symbolic.json"
+        "path": "/playground/tests/symbolic.json",
+        "media": "/playground/media/symbolic.webp"
     },
     {
         "title": "Pair (product)",
-        "path": "/playground/tests/pair.json"
+        "path": "/playground/tests/pair.json",
+        "media": "/playground/media/pair.webp"
     },
     {
         "title": "Either (co-product)",
-        "path": "/playground/tests/either.json"
+        "path": "/playground/tests/either.json",
+        "media": "/playground/media/either.webp"
     },
     {
         "title": "Tuples",
-        "path": "/playground/tests/tuple.json"
+        "path": "/playground/tests/tuple.json",
+        "media": "/playground/media/tuple.webp"
     },
     {
         "title": "Maybe monad",
-        "path": "/playground/tests/maybe_monad.json"
+        "path": "/playground/tests/maybe_monad.json",
+        "media": "/playground/media/maybe_monad.webp"
     },
     {
         "title": "Try monad",
-        "path": "/playground/tests/try_monad.json"
+        "path": "/playground/tests/try_monad.json",
+        "media": "/playground/media/try_monad.webp"
     },
     {
         "title": "List",
-        "path": "/playground/tests/list.json"
+        "path": "/playground/tests/list.json",
+        "media": "/playground/media/list.webp"
     },
     {
         "title": "Array (continuous lists)",
-        "path": "/playground/tests/array.json"
+        "path": "/playground/tests/array.json",
+        "media": "/playground/media/array.webp"
     },
     {
         "title": "Stream (lazy lists)",
-        "path": "/playground/tests/stream.json"
+        "path": "/playground/tests/stream.json",
+        "media": "/playground/media/stream.webp"
     },
     {
         "title": "Sets",
-        "path": "/playground/tests/set.json"
+        "path": "/playground/tests/set.json",
+        "media": "/playground/media/set.webp"
     },
     {
         "title": "Queue data structure",
-        "path": "/playground/tests/queue.json"
+        "path": "/playground/tests/queue.json",
+        "media": "/playground/media/queue.webp"
     },
     {
         "title": "Stack data structure",
-        "path": "/playground/tests/stack.json"
+        "path": "/playground/tests/stack.json",
+        "media": "/playground/media/stack.webp"
     },
     {
         "title": "Priority queue (binary heap)",
-        "path": "/playground/tests/priority_queue.json"
+        "path": "/playground/tests/priority_queue.json",
+        "media": "/playground/media/priority_queue.webp"
     },
     {
         "title": "HashMap",
-        "path": "/playground/tests/hashmap.json"
+        "path": "/playground/tests/hashmap.json",
+        "media": "/playground/media/hashmap.webp"
     },
     {
         "title": "Tree (randomized binary search tree)",
-        "path": "/playground/tests/tree.json"
+        "path": "/playground/tests/tree.json",
+        "media": "/playground/media/tree.webp"
     },
     {
         "title": "Edit distance",
-        "path": "/playground/tests/edit_distance.json"
+        "path": "/playground/tests/edit_distance.json",
+        "media": "/playground/media/edit_distance.webp"
     },
     {
         "title": "Parser: Symbolic calculator",
-        "path": "/playground/tests/parser_calculator.json"
+        "path": "/playground/tests/parser_calculator.json",
+        "media": "/playground/media/parser_calculator.webp"
     }
 ]
