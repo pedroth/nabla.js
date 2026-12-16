@@ -978,51 +978,6 @@ function log(x) {
     }
 }
 
-// dim: natural number representing the dimension of the multivector
-// terms: Map or object representing the non-zero blades of the multivector, e.g {0: 1, 0_1: 2} or new Map([[0, 1], ["0_1", 2]])
-function multivec(dim, terms) {
-    const ans = { type: TYPES.multivector, dim, blades: new Map() };
-    if (!dim || dim <= 0) throw Error("Dimension must be positive");
-    if (!terms) throw Error("Terms must be provided");
-
-    // key: string representing the blade, e.g "0", "0_1" => [0], [0, 1]
-    function parseKey(key) {
-        return key.split("_").map(Number);
-    }
-
-    if (terms instanceof Map) {
-        for (const [key, val] of terms) {
-            if (Math.abs(val) < 1e-12) continue;
-            const indices = parseKey(key);
-            ans.blades.set(indices, val);
-        }
-    } else {
-        for (const [key, val] of Object.entries(terms)) {
-            if (Math.abs(val) <= 1e-12) continue;
-            const indices = parseKey(key);
-            ans.blades.set(indices, val);
-        }
-    }
-
-    ans.add = (other) => {
-        if (other.type !== TYPES.multivector) throw Error("Can only add multivectors");
-        if (other.dim !== ans.dim) throw Error("Dimension mismatch");
-        const result = multivec(ans.dim, ans.blades);
-        for (const [indices, val] of other.blades) {
-            const current = result.blades.get(indices) || 0;
-            const next = current + val;
-            if (Math.abs(next) > 1e-12) result.blades.set(indices, next);
-            else result.blades.delete(indices);
-        }
-        return result;
-    }
-
-
-
-    return ans;
-}
-
-
 // Public API
 const NMath = {
     real,
@@ -1034,6 +989,5 @@ const NMath = {
     mat,
     smat,
     TYPES,
-    multivec,
 };
 export { NMath };
