@@ -119,6 +119,16 @@
             font-size: 1.1rem;
         }
 
+        .playground-gallery video {
+            display: block;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: contain;
+            background: #000;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+
         .playground-gallery a:hover {
             transform: translateY(-6px) scale(1.04);
             box-shadow: 0 8px 32px var(--primary-color), 0 2px 12px #0006;
@@ -209,13 +219,36 @@
     const { DOM } = await import(SOURCE + "/io/index.js")
 
     const grid = document.querySelector('.playground-gallery .grid');
+
+    // Videos are only downloaded and played while their card is on screen
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const videoObserver = new IntersectionObserver(entries => {
+        entries.forEach(({ target: video, isIntersecting }) => {
+            if (!isIntersecting) return video.pause();
+            if (reducedMotion) video.preload = "metadata"; // just the first frame
+            else video.play().catch(() => { }); // autoplay can be blocked, the card still works as a link
+        });
+    }, { rootMargin: "100px" });
+
+    const createVideo = src => {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = "none";
+        video.src = SOURCE + src;
+        videoObserver.observe(video);
+        return video;
+    };
+
     fetch(SOURCE + '/playground/examples.json')
         .then(response => response.json())
         .then(examples => {
             examples.forEach((example, index) => {
                 const a = document.createElement('a');
                 a.href = `playground/#example=${index}`;
-                a.textContent = example.title || `Example ${index}`;
+                if (example.media) a.appendChild(createVideo(example.media));
+                a.append(example.title || `Example ${index}`);
                 grid.appendChild(a);
             });
         })

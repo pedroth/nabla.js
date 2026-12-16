@@ -1,5 +1,345 @@
 [
     {
+        "title": "Regressions",
+        "path": "/playground/tests/regression.json",
+        "media": "/playground/media/regression.mp4"
+    },
+    {
+        "title": "Regressions II",
+        "path": "/playground/tests/regressionII.json",
+        "media": "/playground/media/regressionII.mp4"
+    },
+    {
+        "title": "Regressions III",
+        "path": "/playground/tests/regressionIII.json",
+        "media": "/playground/media/regressionIII.mp4"
+    },
+    {
+        "title": "Regressions IV",
+        "path": "/playground/tests/regressionIV.json",
+        "media": "/playground/media/regressionIV.mp4"
+    },
+    {
+        "title": "Two Spiral Classification",
+        "path": "/playground/tests/two_spirals.json",
+        "media": "/playground/media/two_spirals.mp4"
+    },
+    {
+        "title": "Two Spiral Kernel Ridge Regression",
+        "path": "/playground/tests/two_spirals_kernel_ridge.json",
+        "media": "/playground/media/two_spirals_kernel_ridge.mp4"
+    },
+    {
+        "title": "MicroGPT: next character prediction on the New Testament",
+        "path": "/playground/tests/microgpt_new_testament.json",
+        "media": "/playground/media/microgpt_new_testament.mp4"
+    },
+    {
+        "title": "MNIST Neural Generator",
+        "path": "/playground/tests/mnist_neural_generator.json",
+        "media": "/playground/media/mnist_neural_generator.mp4"
+    },
+    {
+        "title": "MNIST Neural Interpolation",
+        "path": "/playground/tests/mnist_neural_interpolation.json",
+        "media": "/playground/media/mnist_neural_interpolation.mp4"
+    },
+    {
+        "title": "MNIST Kernel Generator",
+        "path": "/playground/tests/mnist_kernel_generator.json",
+        "media": "/playground/media/mnist_kernel_generator.mp4"
+    },
+    {
+        "title": "MNIST Kernel Interpolation",
+        "path": "/playground/tests/mnist_kernel_interpolation.json",
+        "media": "/playground/media/mnist_kernel_interpolation.mp4"
+    },
+    {
+        "title": "Celebrity Faces Neural Generator",
+        "path": "/playground/tests/celebrity_faces_neural_generator.json",
+        "media": "/playground/media/celebrity_faces_neural_generator.mp4"
+    },
+    {
+        "title": "Celebrity Faces Neural Interpolation",
+        "path": "/playground/tests/celebrity_faces_neural_interpolation.json",
+        "media": "/playground/media/celebrity_faces_neural_interpolation.mp4"
+    },
+    {
+        "title": "MNIST PCA data exploration",
+        "path": "/playground/tests/mnist_pca_data_exploration.json",
+        "media": "/playground/media/mnist_pca_data_exploration.mp4"
+    },
+    {
+        "title": "MNIST PCA data compression",
+        "path": "/playground/tests/mnist_pca_data_compression.json",
+        "media": "/playground/media/mnist_pca_data_compression.mp4"
+    },
+    {
+        "title": "MNIST PCA data projection",
+        "path": "/playground/tests/mnist_pca_data_proj.json",
+        "media": "/playground/media/mnist_pca_data_proj.mp4"
+    },
+    {
+        "title": "MNIST Random PCA data projection",
+        "path": "/playground/tests/mnist_random_pca_data_proj.json",
+        "media": "/playground/media/mnist_random_pca_data_proj.mp4"
+    },
+    {
+        "title": "MNIST PCA Metric MDS data projection",
+        "path": "/playground/tests/mnist_pca_metric_mds_data_proj.json",
+        "media": "/playground/media/mnist_pca_metric_mds_data_proj.mp4"
+    },
+    {
+        "title": "MNIST PCA autoencoder compression",
+        "path": "/playground/tests/mnist_pca_autoencoder_compression.json",
+        "media": "/playground/media/mnist_pca_autoencoder_compression.mp4"
+    },
+    {
+        "title": "MNIST Autoencoder bottleneck data projection",
+        "path": "/playground/tests/mnist_autoencoder_bottleneck_data_proj.json",
+        "media": "/playground/media/mnist_autoencoder_bottleneck_data_proj.mp4"
+    },
+    {
+        "title": "MNIST autoencoder bottleneck exploration",
+        "path": "/playground/tests/mnist_autoencoder_bottleneck_exploration.json",
+        "media": "/playground/media/mnist_autoencoder_bottleneck_exploration.mp4"
+    },
+    {
+        "title": "Celebrity faces PCA data exploration",
+        "path": "/playground/tests/celebrity_faces_pca_data_exploration.json",
+        "media": "/playground/media/celebrity_faces_pca_data_exploration.mp4"
+    },
+    {
+        "title": "Celebrity faces PCA data projection",
+        "path": "/playground/tests/celebrity_faces_pca_data_proj.json",
+        "media": "/playground/media/celebrity_faces_pca_data_proj.mp4"
+    },
+    {
+        "title": "Celebrity faces autoencoder bottleneck data projection",
+        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_data_proj.json",
+        "media": "/playground/media/celebrity_faces_autoencoder_bottleneck_data_proj.mp4"
+    },
+    {
+        "title": "Celebrity faces autoencoder bottleneck exploration",
+        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_exploration.json",
+        "media": "/playground/media/celebrity_faces_autoencoder_bottleneck_exploration.mp4"
+    },
+    {
+        "title": "Swiss roll manifold learning",
+        "path": "/playground/tests/swiss_roll_manifold_learning.json",
+        "media": "/playground/media/swiss_roll_manifold_learning.mp4"
+    },
+    {
+        "title": "MNIST Pixel Nearest Neighbor",
+        "path": "/playground/tests/mnist_pixel_nearest_neighbor.json",
+        "media": "/playground/media/mnist_pixel_nearest_neighbor.mp4"
+    },
+    {
+        "title": "MNIST PCA Nearest Neighbor",
+        "path": "/playground/tests/mnist_pca_nearest_neighbor.json",
+        "media": "/playground/media/mnist_pca_nearest_neighbor.mp4"
+    },
+    {
+        "title": "MNIST Neural Weights Nearest Neighbor",
+        "path": "/playground/tests/mnist_neural_weights_nearest_neighbor.json",
+        "media": "/playground/media/mnist_neural_weights_nearest_neighbor.mp4"
+    },
+    {
+        "title": "MNIST K-means clustering",
+        "path": "/playground/tests/mnist_kmeans_clustering.json",
+        "media": "/playground/media/mnist_kmeans_clustering.mp4"
+    },
+    {
+        "title": "MNIST Laplacian K-means clustering",
+        "path": "/playground/tests/mnist_laplacian_kmeans.json",
+        "media": "/playground/media/mnist_laplacian_kmeans.mp4"
+    },
+    {
+        "title": "MNIST PCA spectral clustering",
+        "path": "/playground/tests/mnist_pca_spectral_clustering.json",
+        "media": "/playground/media/mnist_pca_spectral_clustering.mp4"
+    },
+    {
+        "title": "MNIST autoencoder K-means clustering",
+        "path": "/playground/tests/mnist_autoencoder_kmeans_clustering.json",
+        "media": "/playground/media/mnist_autoencoder_kmeans_clustering.mp4"
+    },
+    {
+        "title": "MNIST Wasserstein K-means clustering",
+        "path": "/playground/tests/mnist_wasserstein_kmeans_clustering.json",
+        "media": "/playground/media/mnist_wasserstein_kmeans_clustering.mp4"
+    },
+    {
+        "title": "Spiral Flow Matching",
+        "path": "/playground/tests/spiral_flow_matching.json",
+        "media": "/playground/media/spiral_flow_matching.mp4"
+    },
+    {
+        "title": "Spiral UDF Gradient Flow",
+        "path": "/playground/tests/spiral_udf_gradient_flow.json",
+        "media": "/playground/media/spiral_udf_gradient_flow.mp4"
+    },
+    {
+        "title": "Spiral Optimal Transport",
+        "path": "/playground/tests/spiral_optimal_transport.json",
+        "media": "/playground/media/spiral_optimal_transport.mp4"
+    },
+    {
+        "title": "Bunny Flow Matching",
+        "path": "/playground/tests/bunny_flow_matching.json",
+        "media": "/playground/media/bunny_flow_matching.mp4"
+    },
+    {
+        "title": "Bunny UDF Gradient Flow",
+        "path": "/playground/tests/bunny_udf_gradient_flow.json",
+        "media": "/playground/media/bunny_udf_gradient_flow.mp4"
+    },
+    {
+        "title": "Bunny Optimal Transport",
+        "path": "/playground/tests/bunny_optimal_transport.json",
+        "media": "/playground/media/bunny_optimal_transport.mp4"
+    },
+    {
+        "title": "MNIST PCA Flow Matching",
+        "path": "/playground/tests/mnist_pca_flow_matching.json",
+        "media": "/playground/media/mnist_pca_flow_matching.mp4"
+    },
+    {
+        "title": "MNIST PCA UDF Gradient Flow",
+        "path": "/playground/tests/mnist_pca_udf_gradient_flow.json",
+        "media": "/playground/media/mnist_pca_udf_gradient_flow.mp4"
+    },
+    {
+        "title": "MNIST Pixel Optimal Transport",
+        "path": "/playground/tests/mnist_pixel_optimal_transport.json",
+        "media": "/playground/media/mnist_pixel_optimal_transport.mp4"
+    },
+    {
+        "title": "MNIST Density Optimal Transport",
+        "path": "/playground/tests/mnist_density_optimal_transport.json",
+        "media": "/playground/media/mnist_density_optimal_transport.mp4"
+    },
+    {
+        "title": "Neural Point cloud SDFs",
+        "path": "/playground/tests/point_cloud_sdfs.json",
+        "media": "/playground/media/point_cloud_sdfs.mp4"
+    },
+    {
+        "title": "Kernel Point cloud SDFs",
+        "path": "/playground/tests/point_cloud_kernel_sdfs.json",
+        "media": "/playground/media/point_cloud_kernel_sdfs.mp4"
+    },
+    {
+        "title": "Bunny hierarchical K-means UDF",
+        "path": "/playground/tests/bunny_hkmeans_udf.json",
+        "media": "/playground/media/bunny_hkmeans_udf.mp4"
+    },
+    {
+        "title": "Point cloud knn graph",
+        "path": "/playground/tests/point_cloud_knn_graph.json",
+        "media": "/playground/media/point_cloud_knn_graph.mp4"
+    },
+    {
+        "title": "Point cloud normals",
+        "path": "/playground/tests/point_cloud_normals.json",
+        "media": "/playground/media/point_cloud_normals.mp4"
+    },
+    {
+        "title": "Point cloud clustering",
+        "path": "/playground/tests/point_cloud_clustering.json",
+        "media": "/playground/media/point_cloud_clustering.mp4"
+    },
+    {
+        "title": "Point cloud compression",
+        "path": "/playground/tests/point_cloud_compression.json",
+        "media": "/playground/media/point_cloud_compression.mp4"
+    },
+    {
+        "title": "Point cloud laplacian eigen functions",
+        "path": "/playground/tests/point_cloud_laplacian_eigen.json",
+        "media": "/playground/media/point_cloud_laplacian_eigen.mp4"
+    },
+    {
+        "title": "Heat equation on point clouds",
+        "path": "/playground/tests/heat_on_point_clouds.json",
+        "media": "/playground/media/heat_on_point_clouds.mp4"
+    },
+    {
+        "title": "Geodesic heat flow",
+        "path": "/playground/tests/geodesic_heat_flow.json",
+        "media": "/playground/media/geodesic_heat_flow.mp4"
+    },
+    {
+        "title": "Geodesic heat flow II",
+        "path": "/playground/tests/geodesic_heat_flow_II.json",
+        "media": "/playground/media/geodesic_heat_flow_II.mp4"
+    },
+    {
+        "title": "Poisson equation on point clouds",
+        "path": "/playground/tests/poisson_equation.json",
+        "media": "/playground/media/poisson_equation.mp4"
+    },
+    {
+        "title": "Wave equation on point clouds",
+        "path": "/playground/tests/wave_on_point_clouds.json",
+        "media": "/playground/media/wave_on_point_clouds.mp4"
+    },
+    {
+        "title": "Wave equation on point clouds II",
+        "path": "/playground/tests/wave_on_point_clouds_II.json",
+        "media": "/playground/media/wave_on_point_clouds_II.mp4"
+    },
+    {
+        "title": "Point cloud cut locus",
+        "path": "/playground/tests/point_cloud_cut_locus.json",
+        "media": "/playground/media/point_cloud_cut_locus.mp4"
+    },
+    {
+        "title": "Point cloud uniformization",
+        "path": "/playground/tests/point_cloud_uniformization.json",
+        "media": "/playground/media/point_cloud_uniformization.mp4"
+    },
+    {
+        "title": "Point cloud uniformization II",
+        "path": "/playground/tests/point_cloud_uniformization_II.json",
+        "media": "/playground/media/point_cloud_uniformization_II.mp4"
+    },
+    {
+        "title": "Mesh uniformization",
+        "path": "/playground/tests/mesh_uniformization.json",
+        "media": "/playground/media/mesh_uniformization.mp4"
+    },
+    {
+        "title": "Point cloud heat method parameterization",
+        "path": "/playground/tests/heat_method_parameterization.json",
+        "media": "/playground/media/heat_method_parameterization.mp4"
+    },
+    {
+        "title": "Mesh circular coordinates",
+        "path": "/playground/tests/mesh_circular_coordinates.json",
+        "media": "/playground/media/mesh_circular_coordinates.mp4"
+    },
+    {
+        "title": "Mesh spectral parameterization",
+        "path": "/playground/tests/mesh_parameterization.json",
+        "media": "/playground/media/mesh_parameterization.mp4"
+    },
+    {
+        "title": "Mesh subdivision",
+        "path": "/playground/tests/mesh_subdivision.json",
+        "media": "/playground/media/mesh_subdivision.mp4"
+    },
+    {
+        "title": "PBD Point Cloud Dynamics",
+        "path": "/playground/tests/pbd_point_cloud.json",
+        "media": "/playground/media/pbd_point_cloud.mp4"
+    },
+    {
+        "title": "PBD Ragdoll",
+        "path": "/playground/tests/pbd_ragdoll.json",
+        "media": "/playground/media/pbd_ragdoll.mp4"
+    },
+    {
         "title": "Math test",
         "path": "/playground/tests/math_test.json"
     },
@@ -70,281 +410,5 @@
     {
         "title": "Parser: Symbolic calculator",
         "path": "/playground/tests/parser_calculator.json"
-    },
-    {
-        "title": "Regressions",
-        "path": "/playground/tests/regression.json"
-    },
-    {
-        "title": "Regressions II",
-        "path": "/playground/tests/regressionII.json"
-    },
-    {
-        "title": "Regressions III",
-        "path": "/playground/tests/regressionIII.json"
-    },
-    {
-        "title": "Regressions IV",
-        "path": "/playground/tests/regressionIV.json"
-    },
-    {
-        "title": "Two Spiral Classification",
-        "path": "/playground/tests/two_spirals.json"
-    },
-    {
-        "title": "Two Spiral Kernel Ridge Regression",
-        "path": "/playground/tests/two_spirals_kernel_ridge.json"
-    },
-    {
-        "title": "MicroGPT: next character prediction on the New Testament",
-        "path": "/playground/tests/microgpt_new_testament.json"
-    },
-    {
-        "title": "MNIST Neural Generator",
-        "path": "/playground/tests/mnist_neural_generator.json"
-    },
-    {
-        "title": "MNIST Neural Interpolation",
-        "path": "/playground/tests/mnist_neural_interpolation.json"
-    },
-    {
-        "title": "MNIST Kernel Generator",
-        "path": "/playground/tests/mnist_kernel_generator.json"
-    },
-    {
-        "title": "MNIST Kernel Interpolation",
-        "path": "/playground/tests/mnist_kernel_interpolation.json"
-    },
-    {
-        "title": "Celebrity Faces Neural Generator",
-        "path": "/playground/tests/celebrity_faces_neural_generator.json"
-    },
-    {
-        "title": "Celebrity Faces Neural Interpolation",
-        "path": "/playground/tests/celebrity_faces_neural_interpolation.json"
-    },
-    {
-        "title": "MNIST PCA data exploration",
-        "path": "/playground/tests/mnist_pca_data_exploration.json"
-    },
-    {
-        "title": "MNIST PCA data compression",
-        "path": "/playground/tests/mnist_pca_data_compression.json"
-    },
-    {
-        "title": "MNIST PCA data projection",
-        "path": "/playground/tests/mnist_pca_data_proj.json"
-    },
-    {
-        "title": "MNIST Random PCA data projection",
-        "path": "/playground/tests/mnist_random_pca_data_proj.json"
-    },
-    {
-        "title": "MNIST PCA Metric MDS data projection",
-        "path": "/playground/tests/mnist_pca_metric_mds_data_proj.json"
-    },
-    {
-        "title": "MNIST PCA autoencoder compression",
-        "path": "/playground/tests/mnist_pca_autoencoder_compression.json"
-    },
-    {
-        "title": "MNIST Autoencoder bottleneck data projection",
-        "path": "/playground/tests/mnist_autoencoder_bottleneck_data_proj.json"
-    },
-    {
-        "title": "MNIST autoencoder bottleneck exploration",
-        "path": "/playground/tests/mnist_autoencoder_bottleneck_exploration.json"
-    },
-    {
-        "title": "Celebrity faces PCA data exploration",
-        "path": "/playground/tests/celebrity_faces_pca_data_exploration.json"
-    },
-    {
-        "title": "Celebrity faces PCA data projection",
-        "path": "/playground/tests/celebrity_faces_pca_data_proj.json"
-    },
-    {
-        "title": "Celebrity faces autoencoder bottleneck data projection",
-        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_data_proj.json"
-    },
-    {
-        "title": "Celebrity faces autoencoder bottleneck exploration",
-        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_exploration.json"
-    },
-    {
-        "title": "Swiss roll manifold learning",
-        "path": "/playground/tests/swiss_roll_manifold_learning.json"
-    },
-    {
-        "title": "MNIST Pixel Nearest Neighbor",
-        "path": "/playground/tests/mnist_pixel_nearest_neighbor.json"
-    },
-    {
-        "title": "MNIST PCA Nearest Neighbor",
-        "path": "/playground/tests/mnist_pca_nearest_neighbor.json"
-    },
-    {
-        "title": "MNIST Neural Weights Nearest Neighbor",
-        "path": "/playground/tests/mnist_neural_weights_nearest_neighbor.json"
-    },
-    {
-        "title": "MNIST K-means clustering",
-        "path": "/playground/tests/mnist_kmeans_clustering.json"
-    },
-    {
-        "title": "MNIST Laplacian K-means clustering",
-        "path": "/playground/tests/mnist_laplacian_kmeans.json"
-    },
-    {
-        "title": "MNIST PCA spectral clustering",
-        "path": "/playground/tests/mnist_pca_spectral_clustering.json"
-    },
-    {
-        "title": "MNIST autoencoder K-means clustering",
-        "path": "/playground/tests/mnist_autoencoder_kmeans_clustering.json"
-    },
-    {
-        "title": "MNIST Wasserstein K-means clustering",
-        "path": "/playground/tests/mnist_wasserstein_kmeans_clustering.json"
-    },
-    {
-        "title": "Spiral Flow Matching",
-        "path": "/playground/tests/spiral_flow_matching.json"
-    },
-    {
-        "title": "Spiral UDF Gradient Flow",
-        "path": "/playground/tests/spiral_udf_gradient_flow.json"
-    },
-    {
-        "title": "Spiral Optimal Transport",
-        "path": "/playground/tests/spiral_optimal_transport.json"
-    },
-    {
-        "title": "Bunny Flow Matching",
-        "path": "/playground/tests/bunny_flow_matching.json"
-    },
-    {
-        "title": "Bunny UDF Gradient Flow",
-        "path": "/playground/tests/bunny_udf_gradient_flow.json"
-    },
-    {
-        "title": "Bunny Optimal Transport",
-        "path": "/playground/tests/bunny_optimal_transport.json"
-    },
-    {
-        "title": "Point cloud flow matching",
-        "path": "/playground/tests/point_cloud_flow_matching.json"
-    },
-    {
-        "title": "MNIST PCA Flow Matching",
-        "path": "/playground/tests/mnist_pca_flow_matching.json"
-    },
-    {
-        "title": "MNIST PCA UDF Gradient Flow",
-        "path": "/playground/tests/mnist_pca_udf_gradient_flow.json"
-    },
-    {
-        "title": "MNIST Pixel Optimal Transport",
-        "path": "/playground/tests/mnist_pixel_optimal_transport.json"
-    },
-    {
-        "title": "MNIST Density Optimal Transport",
-        "path": "/playground/tests/mnist_density_optimal_transport.json"
-    },
-    {
-        "title": "Neural Point cloud SDFs",
-        "path": "/playground/tests/point_cloud_sdfs.json"
-    },
-    {
-        "title": "Kernel Point cloud SDFs",
-        "path": "/playground/tests/point_cloud_kernel_sdfs.json"
-    },
-    {
-        "title": "Bunny hierarchical K-means UDF",
-        "path": "/playground/tests/bunny_hkmeans_udf.json"
-    },
-    {
-        "title": "Point cloud knn graph",
-        "path": "/playground/tests/point_cloud_knn_graph.json"
-    },
-    {
-        "title": "Point cloud normals",
-        "path": "/playground/tests/point_cloud_normals.json"
-    },
-    {
-        "title": "Point cloud clustering",
-        "path": "/playground/tests/point_cloud_clustering.json"
-    },
-    {
-        "title": "Point cloud compression",
-        "path": "/playground/tests/point_cloud_compression.json"
-    },
-    {
-        "title": "Point cloud laplacian eigen functions",
-        "path": "/playground/tests/point_cloud_laplacian_eigen.json"
-    },
-    {
-        "title": "Heat equation on point clouds",
-        "path": "/playground/tests/heat_on_point_clouds.json"
-    },
-    {
-        "title": "Geodesic heat flow",
-        "path": "/playground/tests/geodesic_heat_flow.json"
-    },
-    {
-        "title": "Geodesic heat flow II",
-        "path": "/playground/tests/geodesic_heat_flow_II.json"
-    },
-    {
-        "title": "Poisson equation on point clouds",
-        "path": "/playground/tests/poisson_equation.json"
-    },
-    {
-        "title": "Wave equation on point clouds",
-        "path": "/playground/tests/wave_on_point_clouds.json"
-    },
-    {
-        "title": "Wave equation on point clouds II",
-        "path": "/playground/tests/wave_on_point_clouds_II.json"
-    },
-    {
-        "title": "Point cloud cut locus",
-        "path": "/playground/tests/point_cloud_cut_locus.json"
-    },
-    {
-        "title": "Point cloud uniformization",
-        "path": "/playground/tests/point_cloud_uniformization.json"
-    },
-    {
-        "title": "Point cloud uniformization II",
-        "path": "/playground/tests/point_cloud_uniformization_II.json"
-    },
-    {
-        "title": "Mesh uniformization",
-        "path": "/playground/tests/mesh_uniformization.json"
-    },
-    {
-        "title": "Point cloud heat method parameterization",
-        "path": "/playground/tests/heat_method_parameterization.json"
-    },
-    {
-        "title": "Mesh circular coordinates",
-        "path": "/playground/tests/mesh_circular_coordinates.json"
-    },
-    {
-        "title": "Mesh spectral parameterization",
-        "path": "/playground/tests/mesh_parameterization.json"
-    },
-    {
-        "title": "Mesh subdivision",
-        "path": "/playground/tests/mesh_subdivision.json"
-    },
-    {
-        "title": "PBD Point Cloud Dynamics",
-        "path": "/playground/tests/pbd_point_cloud.json"
-    },
-    {
-        "title": "PBD Ragdoll",
-        "path": "/playground/tests/pbd_ragdoll.json"
     }
 ]
