@@ -75,29 +75,14 @@
         "media": "/playground/media/mnist_pca_data_compression.mp4"
     },
     {
-        "title": "MNIST PCA data projection",
-        "path": "/playground/tests/mnist_pca_data_proj.json",
+        "title": "MNIST data projection",
+        "path": "/playground/tests/mnist_data_proj.json",
         "media": "/playground/media/mnist_pca_data_proj.mp4"
-    },
-    {
-        "title": "MNIST Random PCA data projection",
-        "path": "/playground/tests/mnist_random_pca_data_proj.json",
-        "media": "/playground/media/mnist_random_pca_data_proj.mp4"
-    },
-    {
-        "title": "MNIST PCA Metric MDS data projection",
-        "path": "/playground/tests/mnist_pca_metric_mds_data_proj.json",
-        "media": "/playground/media/mnist_pca_metric_mds_data_proj.mp4"
     },
     {
         "title": "MNIST PCA autoencoder compression",
         "path": "/playground/tests/mnist_pca_autoencoder_compression.json",
         "media": "/playground/media/mnist_pca_autoencoder_compression.mp4"
-    },
-    {
-        "title": "MNIST Autoencoder bottleneck data projection",
-        "path": "/playground/tests/mnist_autoencoder_bottleneck_data_proj.json",
-        "media": "/playground/media/mnist_autoencoder_bottleneck_data_proj.mp4"
     },
     {
         "title": "MNIST autoencoder bottleneck exploration",

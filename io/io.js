@@ -384,14 +384,10 @@ IO.drawMNIST = function (options = {}) {
  * @param {number} [options.quadSize=0.06] - Half-size of each image quad in normalized space.
  * @param {number} [options.scale=1] - Display size multiplier for the canvas.
  * @param {number} [options.lowResFactor=2] - Downsampling factor while interacting.
- * @returns {object} Canvas visualization with `render` and `toVisual` methods.
+ * @returns {object} Canvas visualization with `update`, `render` and `toVisual` methods. `update(projections)` moves the images to new 3D positions, keeping the camera.
  */
 IO.projectImages = function (samples, projections, options = {}) {
     const { width = 500, height = 500, quadSize = 0.06, scale = 1, lowResFactor = 2 } = options;
-    if (samples.length !== projections.length) {
-        throw new Error("samples and projections must have the same length");
-    }
-    const points = (projections.toArray?.() ?? projections).map(p => p.toArray?.() ?? p);
     // grayscale samples are side*side long, RGB samples are interleaved and side*side*3 long
     const grayside = Math.sqrt(samples[0].length);
     const channels = Number.isInteger(grayside) ? 1 : 3;
@@ -407,10 +403,17 @@ IO.projectImages = function (samples, projections, options = {}) {
     });
 
     // normalize positions to [-1, 1]^3, like plot3d
-    const min = [0, 1, 2].map(k => Math.min(...points.map(p => p[k])));
-    const max = [0, 1, 2].map(k => Math.max(...points.map(p => p[k])));
-    const extent = max.map((m, k) => m - min[k] || 1);
-    const positions = points.map(p => Vec3(...p.map((x, k) => 2 * (x - min[k]) / extent[k] - 1)));
+    const toPositions = nextProjections => {
+        const points = (nextProjections.toArray?.() ?? nextProjections).map(p => p.toArray?.() ?? p);
+        if (samples.length !== points.length) {
+            throw new Error("samples and projections must have the same length");
+        }
+        const min = [0, 1, 2].map(k => Math.min(...points.map(p => p[k])));
+        const max = [0, 1, 2].map(k => Math.max(...points.map(p => p[k])));
+        const extent = max.map((m, k) => m - min[k] || 1);
+        return points.map(p => Vec3(...p.map((x, k) => 2 * (x - min[k]) / extent[k] - 1)));
+    };
+    let positions = toPositions(projections);
 
     const canvas = Canvas.ofSize(width, height);
     const lowCanvas = Canvas.ofSize(Math.ceil(width / lowResFactor), Math.ceil(height / lowResFactor));
@@ -494,8 +497,18 @@ IO.projectImages = function (samples, projections, options = {}) {
         return painted;
     };
 
+    /**
+     * Moves the images to new 3D positions and repaints, keeping the camera.
+     * @param {Array<Vec3|number[]>} nextProjections - 3D position for each sample.
+     */
+    const update = nextProjections => {
+        positions = toPositions(nextProjections);
+        paint();
+    };
+
     return {
         canvas,
+        update,
         render: paint,
         toVisual: () => ({
             type: "canvas",
