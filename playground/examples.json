@@ -106,7 +106,8 @@
     },
     {
         "title": "MNIST 2D embedding decoder",
-        "path": "/playground/tests/mnist_2d_embedding_decoder.json"
+        "path": "/playground/tests/mnist_2d_embedding_decoder.json",
+        "media": "/playground/media/mnist_2d_embedding_decoder.mp4"
     },
     {
         "title": "Celebrity faces PCA data exploration",
