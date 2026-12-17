@@ -105,6 +105,10 @@
         "media": "/playground/media/mnist_autoencoder_bottleneck_exploration.mp4"
     },
     {
+        "title": "MNIST 2D embedding decoder",
+        "path": "/playground/tests/mnist_2d_embedding_decoder.json"
+    },
+    {
         "title": "Celebrity faces PCA data exploration",
         "path": "/playground/tests/celebrity_faces_pca_data_exploration.json",
         "media": "/playground/media/celebrity_faces_pca_data_exploration.mp4"

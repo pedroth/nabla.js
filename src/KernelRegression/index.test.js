@@ -97,3 +97,26 @@ test("symbolic prediction requires and uses a custom symbolic kernel", () => {
     const predict = Symbolic.compile(symbolicModel.predictSym());
     expect(predict({ x_0: 3 })).toBeCloseTo(symbolicModel.predict([3]), 10);
 });
+
+test("vector targets match one scalar regression per output", () => {
+    const X = Array.from({ length: 12 }, (_, i) => [Math.cos(i), Math.sin(2 * i)]);
+    const Y = X.map(([x, y]) => [x + y, x * y, 3 - x]);
+    const options = { sigma: 0.5, lambda: 0.1, tolerance: 1e-12 };
+    const model = KernelRegression.new(X, Y, options);
+    expect(() => model.predict([0, 0])).toThrow("fitted");
+    expect(model.fit()).toBe(model);
+    const point = [0.3, -0.2];
+    const prediction = model.predict(point);
+    expect(prediction.length).toBe(3);
+    prediction.forEach((value, k) => {
+        const scalar = KernelRegression.new(X, Y.map(row => row[k]), options).fit();
+        expect(value).toBeCloseTo(scalar.predict(point), 6);
+    });
+    expect(() => model.predictSym()).toThrow("scalar targets");
+});
+
+test("vector targets are validated", () => {
+    expect(() => KernelRegression.new([[0], [1]], [[1, 2], [3]])).toThrow("same length");
+    const model = KernelRegression.new([[0], [0.1]], [[1], [2]], { maxIterations: 1, tolerance: 0, residualTolerance: 1e-12 });
+    expect(() => model.fit().predict([0])).toThrow("did not converge");
+});

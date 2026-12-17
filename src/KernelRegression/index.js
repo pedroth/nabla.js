@@ -4,7 +4,12 @@ import { Symbolic } from "../Symbolic/index.js";
 const KernelRegression = {};
 
 /**
- * Fits scalar kernel ridge regression to numeric feature arrays and targets.
+ * Fits kernel ridge regression to numeric feature arrays and targets.
+ * The targets are numbers, or arrays of numbers for several outputs; `gen` returns a number or an array accordingly.
+ * Scalar targets solve (K + lambda I) alpha = Y once in `fit()`, then gen(x) = k(x)^T alpha.
+ * Vector targets would need one solve per output, so `gen(x)` solves (K + lambda I) a = k(x) and returns Y^T a instead,
+ * the same value because K is symmetric: `fit()` is cheap and each prediction costs one solve, whatever the number of outputs.
+ * `predictSym()` and `alpha()` are only available for scalar targets.
  * `kernelFn(a, b)` takes numeric arrays. For custom kernels, `kernelSym(point, coordinates)`
  * must implement the same kernel using a numeric training point and symbolic coordinates
  * to enable `predictSym()`. The default Gaussian supports both forms and accepts `sigma`.
@@ -23,8 +28,22 @@ KernelRegression.new = function (X, Y, options = {}) {
     } = options;
 
     const points = X.map(point => point.slice());
-    const labels = NMath.vec.fromArray(Y.slice());
+    const isVector = Array.isArray(Y[0]);
+    if (isVector && (Y.length !== X.length || Y.some(label => label.length !== Y[0].length))) {
+        throw new Error("Y must have one target per point, all with the same length");
+    }
+    const labels = isVector ? NMath.mat(Y.flat(), [Y.length, Y[0].length]) : NMath.vec.fromArray(Y.slice());
     let alpha;
+    let fittedMatrix; // K + lambda I, only kept for vector targets
+
+    const solve = (kernelMatrix, b) => {
+        const solution = kernelMatrix.solve(b, { maxIterations, tolerance });
+        const residual = kernelMatrix.prodVec(solution).sub(b).length();
+        if (!Number.isFinite(residual) || residual > residualTolerance) {
+            throw new Error(`Kernel ridge solver did not converge (residual: ${residual})`);
+        }
+        return solution;
+    };
 
     const ans = {
         fit: () => {
@@ -36,16 +55,16 @@ KernelRegression.new = function (X, Y, options = {}) {
                 }
             }
             const kernelMatrix = NMath.mat(values, [n, n]);
-            const solution = kernelMatrix.solve(labels, { maxIterations, tolerance });
-            const residual = kernelMatrix.prodVec(solution).sub(labels).length();
-            if (!Number.isFinite(residual) || residual > residualTolerance) {
-                throw new Error(`Kernel ridge solver did not converge (residual: ${residual})`);
-            }
-            alpha = solution;
+            if (isVector) fittedMatrix = kernelMatrix;
+            else alpha = solve(kernelMatrix, labels);
             return ans;
         },
         gen: (coordinates) => {
-            if (!alpha) throw new Error("Kernel regression must be fitted before prediction");
+            if (!alpha && !fittedMatrix) throw new Error("Kernel regression must be fitted before prediction");
+            if (isVector) {
+                const weights = NMath.vec.fromArray(points.map(point => kernelFn(point, coordinates)));
+                return labels.dotVec(solve(fittedMatrix, weights)).toArray();
+            }
             let prediction = 0;
             for (let i = 0; i < points.length; i++) {
                 prediction += alpha.components[i] * kernelFn(points[i], coordinates);
@@ -53,7 +72,8 @@ KernelRegression.new = function (X, Y, options = {}) {
             return prediction;
         },
         predictSym: () => {
-            if (!alpha) throw new Error("Kernel regression must be fitted before prediction");
+            if (!alpha && !fittedMatrix) throw new Error("Kernel regression must be fitted before prediction");
+            if (isVector) throw new Error("Symbolic prediction requires scalar targets");
             if (typeof kernelSym !== "function") {
                 throw new Error("A symbolic kernel is required for symbolic prediction");
             }

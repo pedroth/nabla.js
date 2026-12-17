@@ -106,7 +106,7 @@ IO.loadSpiralData = function ({ samplesPerClass = 200, turns = 1.5, noise = 0.02
 IO.loadMNIST = async function (samples = 1000) {
     const key = `loadMNIST_${samples}`;
     if (IO._cache[key]) return IO._cache[key];
-    let canvas = await Canvas.ofUrl("/assets/mnist_images.png");
+    let canvas = await Canvas.ofUrl(SOURCE + "/assets/mnist_images.png");
     const width = canvas.width;
     const height = Math.min(canvas.height, samples);
 
@@ -535,6 +535,7 @@ IO.UI = function (...children) {
  * @param {"fit"|"equal"} [options.aspect] - "fit" stretches each axis to fill the canvas, "equal" keeps proportions. Defaults to "fit" in 2D and "equal" in 3D.
  * @param {Function} [options.background] - For 2D plots, maps an original-coordinate `[x, y]` to an RGB triplet or Color.
  * @param {number} [options.backgroundSampleSize=1] - Side length in pixels of each 2D background sample block.
+ * @param {Function} [options.onPick] - For 2D plots, fixes the camera; a left click or drag calls it with the original-coordinate `[x, y]` under the cursor.
  * @returns {object} Interactive plot with point and line layer-update methods. 3D plots also have `onPointDrag` to drag points with the right mouse button.
  */
 IO.plotPointCloud = function (points, options = {}) {
@@ -2019,9 +2020,10 @@ function renderLineLayers(scene, layers, box, aspect) {
  * @param {"fit"|"equal"} [options.aspect="fit"] - "fit" stretches each axis to fill the canvas; "equal" keeps proportions.
  * @param {Function} [options.background] - Maps an original-coordinate `[x, y]` to an RGB triplet or Color.
  * @param {number} [options.backgroundSampleSize=1] - Side length in pixels of each background sample block.
+ * @param {Function} [options.onPick] - Fixes the camera; a left click or drag calls it with the original-coordinate `[x, y]` under the cursor.
  * @returns {object} Interactive plot with update and layer-addition methods.
  */
-function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 0], radius = 0.01, aspect = "fit", background, backgroundSampleSize = 1 } = {}) {
+function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 0], radius = 0.01, aspect = "fit", background, backgroundSampleSize = 1, onPick } = {}) {
     if (!Number.isInteger(backgroundSampleSize) || backgroundSampleSize < 1) {
         throw new Error("backgroundSampleSize must be a positive integer");
     }
@@ -2041,17 +2043,35 @@ function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
     const camera = new Camera2D(cameraBox);
     let mouse = Vec2();
     let mousedown = false;
-    canvas.onMouseDown((x, y) => {
+    let lastBox = null; // bounds used by the last paint
+    let marker = null; // picked point in original coordinates, it does not change the bounds
+    const pick = (x, y) => {
+        if (!lastBox) return;
+        const point = denormalizePoint(camera.toWorldCoord(Vec2(x, y), canvas), lastBox, aspect);
+        marker = point;
+        paint();
+        onPick(point.toArray());
+    };
+    canvas.onMouseDown((x, y, event) => {
+        if (onPick && event?.button) return; // only the left button (or a touch) picks
         mousedown = true;
         mouse = Vec2(x, y);
+        if (onPick) pick(x, y);
     })
     canvas.onMouseUp(() => {
         mousedown = false;
         mouse = Vec2();
     })
-    canvas.onMouseMove((x, y) => {
+    canvas.onMouseMove((x, y, event) => {
         const newMouse = Vec2(x, y);
+        // the button may have been released outside of the canvas
+        if (onPick && event?.buttons === 0) mousedown = false;
         if (!mousedown || newMouse.equals(mouse)) {
+            return;
+        }
+        if (onPick) {
+            mouse = newMouse;
+            pick(x, y);
             return;
         }
         const [dx, dy] = newMouse.sub(mouse).toArray();
@@ -2062,6 +2082,7 @@ function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
         paint();
     })
     canvas.onMouseWheel((e) => {
+        if (onPick) return;
         e.preventDefault();
         const scale = Math.sign(e.deltaY) * 1e-1;
         cameraBox = cameraBox.scale(1 + scale);
@@ -2077,12 +2098,19 @@ function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
             box = box.add(new Box(renderedScene.points[i].sub(vec_radius), renderedScene.points[i].add(vec_radius)));
         }
         box = addLineBounds(box, lineLayers);
+        lastBox = box;
         const normalizedSceneVecs = normalizePoints(renderedScene.points, box, aspect);
         const sceneObj = new NaiveScene();
         renderLineLayers(sceneObj, lineLayers, box, aspect);
         sceneObj.addList(normalizedSceneVecs.map((v, i) =>
             Sphere.builder().position(v).radius(renderedScene.radiuses[i]).color(renderedScene.colors[i]).build()
         ));
+        if (marker) {
+            const [position] = normalizePoints([marker], box, aspect);
+            sceneObj.addList([[0.04, Color.WHITE], [0.025, Color.ofRGB(1, 0.2, 0.2)]].map(([radius, color]) =>
+                Sphere.builder().position(position).radius(radius).color(color).build()
+            ));
+        }
         if (background) {
             const extent = normalizationExtent(box, aspect);
             let currentRow = -1;
@@ -2138,6 +2166,11 @@ function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
             lineLayers.push(layer.layer);
             return { update: layer.update };
         },
+        /**
+         * Moves the marker of the picked point, it is drawn on the next render.
+         * @param {number[]|null} point - Original-coordinate `[x, y]`, or null to hide the marker.
+         */
+        setMarker: point => { marker = point ? Vec2(...point) : null; },
         canvas,
         render: paint,
         toVisual: () => {
