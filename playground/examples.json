@@ -45,12 +45,12 @@
         "media": "/playground/media/mnist_interpolation.mp4"
     },
     {
-        "title": "Celebrity Faces Neural Generator",
+        "title": "Celebrity Faces Generator",
         "path": "/playground/tests/celebrity_faces_neural_generator.json",
         "media": "/playground/media/celebrity_faces_neural_generator.mp4"
     },
     {
-        "title": "Celebrity Faces Neural Interpolation",
+        "title": "Celebrity Faces Interpolation",
         "path": "/playground/tests/celebrity_faces_neural_interpolation.json",
         "media": "/playground/media/celebrity_faces_neural_interpolation.mp4"
     },
@@ -60,14 +60,14 @@
         "media": "/playground/media/mnist_pca_data_exploration.mp4"
     },
     {
+        "title": "MNIST autoencoder bottleneck exploration",
+        "path": "/playground/tests/mnist_autoencoder_bottleneck_exploration.json",
+        "media": "/playground/media/mnist_autoencoder_bottleneck_exploration.mp4"
+    },
+    {
         "title": "MNIST PCA data compression",
         "path": "/playground/tests/mnist_pca_data_compression.json",
         "media": "/playground/media/mnist_pca_data_compression.mp4"
-    },
-    {
-        "title": "MNIST data projection",
-        "path": "/playground/tests/mnist_data_proj.json",
-        "media": "/playground/media/mnist_pca_data_proj.mp4"
     },
     {
         "title": "MNIST PCA autoencoder compression",
@@ -75,9 +75,9 @@
         "media": "/playground/media/mnist_pca_autoencoder_compression.mp4"
     },
     {
-        "title": "MNIST autoencoder bottleneck exploration",
-        "path": "/playground/tests/mnist_autoencoder_bottleneck_exploration.json",
-        "media": "/playground/media/mnist_autoencoder_bottleneck_exploration.mp4"
+        "title": "MNIST data projection",
+        "path": "/playground/tests/mnist_data_proj.json",
+        "media": "/playground/media/mnist_pca_data_proj.mp4"
     },
     {
         "title": "MNIST 2D embedding decoder",
