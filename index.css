@@ -300,7 +300,37 @@ a:hover {
     margin-top: 0.5rem;
 }
 
+.ui-status {
+    max-width: 100%;
+    min-height: 1.5em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
 
+.ui-status.error {
+    color: var(--secondary-color);
+}
+
+.ui-spinner {
+    display: none;
+    width: 0.8em;
+    height: 0.8em;
+    margin-right: 0.6em;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    /* only the transform is animated, so it keeps turning while a computation freezes the page */
+    will-change: transform;
+    animation: ui-spin 1s linear infinite;
+}
+
+.ui-status.busy .ui-spinner {
+    display: inline-block;
+}
+
+@keyframes ui-spin {
+    to { transform: rotate(360deg); }
+}
 
 .cell-toolbar .iconBtn {
     width: 2rem;

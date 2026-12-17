@@ -16,7 +16,8 @@ import {
 import { NArray } from "../src/NArray/index.js";
 import { NMath } from "../src/NMath/index.js";
 import { Symbolic } from "../src/Symbolic/index.js";
-import { SOURCE } from "./utils.js";
+import DOM from "./DomBuilder.js";
+import { SOURCE, useState } from "./utils.js";
 
 const IO = {};
 IO._cache = {};
@@ -537,6 +538,64 @@ IO.UI = function (...children) {
             type: "ui",
             value: () => children,
         }),
+    };
+};
+
+/**
+ * Creates a status line, to tell the user what a demo is doing.
+ * @param {string} [text=""] - Initial text, it can have several lines.
+ * @param {object} options - Appearance settings.
+ * @param {number|string} [options.width=500] - Width in pixels, or a CSS width such as "auto" to fit the text. Longer lines wrap.
+ * @returns {object} Status line with:
+ * - `set(text)`: shows plain text.
+ * - `busy(text)`: shows the text with a spinner. Await it before a long synchronous computation, it resolves after the browser had time to paint.
+ * - `error(error)`: shows the error message and logs the error to the console.
+ * - `run(text, fn)`: shows `text` as busy while `fn` runs, then the text `fn` returns, or its error if it fails.
+ * - `toVisual()`: visual descriptor, to use in a cell or in `IO.UI`.
+ */
+IO.status = function (text = "", { width = 500 } = {}) {
+    const [getState, setState, onChange] = useState({ text, kind: "idle" });
+    const label = DOM.of("span");
+    const line = DOM.of("div")
+        .attr("role", "status")
+        .addClass("ui-status")
+        .style(`width: ${typeof width === "number" ? `${width}px` : width}`)
+        .appendChild(DOM.of("span").addClass("ui-spinner"), label);
+    const render = ({ text, kind }) => {
+        label.map(element => { element.textContent = text; }); // not inner, the text is not html
+        line.map(element => {
+            element.classList.toggle("busy", kind === "busy");
+            element.classList.toggle("error", kind === "error");
+        });
+    };
+    onChange(render);
+    render(getState());
+
+    const set = text => setState(() => ({ text, kind: "idle" }));
+    const busy = text => {
+        setState(() => ({ text, kind: "busy" }));
+        // a timeout and not requestAnimationFrame, which never fires in a hidden tab
+        return new Promise(resolve => setTimeout(resolve, 100));
+    };
+    const error = error => {
+        console.error(error);
+        setState(() => ({ text: `Error: ${error?.message ?? error}`, kind: "error" }));
+    };
+    const run = async (text, fn) => {
+        await busy(text);
+        try {
+            set(await fn() ?? "");
+        } catch (e) {
+            error(e);
+        }
+    };
+
+    return {
+        set,
+        busy,
+        error,
+        run,
+        toVisual: () => ({ type: "canvas", value: () => line.build() }),
     };
 };
 
