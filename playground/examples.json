@@ -35,19 +35,14 @@
         "media": "/playground/media/microgpt_new_testament.mp4"
     },
     {
-        "title": "MNIST Neural Generator",
-        "path": "/playground/tests/mnist_neural_generator.json",
+        "title": "MNIST Generator",
+        "path": "/playground/tests/mnist_generator.json",
         "media": "/playground/media/mnist_neural_generator.mp4"
     },
     {
         "title": "MNIST Neural Interpolation",
         "path": "/playground/tests/mnist_neural_interpolation.json",
         "media": "/playground/media/mnist_neural_interpolation.mp4"
-    },
-    {
-        "title": "MNIST Kernel Generator",
-        "path": "/playground/tests/mnist_kernel_generator.json",
-        "media": "/playground/media/mnist_kernel_generator.mp4"
     },
     {
         "title": "MNIST Kernel Interpolation",
@@ -120,7 +115,7 @@
         "media": "/playground/media/mnist_pixel_nearest_neighbor.mp4"
     },
     {
-        "title": "MNIST PCA Nearest Neighbor",
+        "title": "MNIST PCA Nearest Neighbor - Hierarchical Neighbor",
         "path": "/playground/tests/mnist_pca_nearest_neighbor.json",
         "media": "/playground/media/mnist_pca_nearest_neighbor.mp4"
     },
