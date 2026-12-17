@@ -100,14 +100,9 @@
         "media": "/playground/media/celebrity_faces_pca_data_exploration.mp4"
     },
     {
-        "title": "Celebrity faces PCA data projection",
-        "path": "/playground/tests/celebrity_faces_pca_data_proj.json",
+        "title": "Celebrity faces data projection",
+        "path": "/playground/tests/celebrity_faces_data_proj.json",
         "media": "/playground/media/celebrity_faces_pca_data_proj.mp4"
-    },
-    {
-        "title": "Celebrity faces autoencoder bottleneck data projection",
-        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_data_proj.json",
-        "media": "/playground/media/celebrity_faces_autoencoder_bottleneck_data_proj.mp4"
     },
     {
         "title": "Celebrity faces autoencoder bottleneck exploration",
