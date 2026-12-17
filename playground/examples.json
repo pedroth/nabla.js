@@ -40,13 +40,8 @@
         "media": "/playground/media/mnist_neural_generator.mp4"
     },
     {
-        "title": "MNIST Neural Interpolation",
-        "path": "/playground/tests/mnist_neural_interpolation.json",
-        "media": "/playground/media/mnist_neural_interpolation.mp4"
-    },
-    {
-        "title": "MNIST Kernel Interpolation",
-        "path": "/playground/tests/mnist_kernel_interpolation.json",
+        "title": "MNIST Interpolation",
+        "path": "/playground/tests/mnist_interpolation.json",
         "media": "/playground/media/mnist_kernel_interpolation.mp4"
     },
     {
