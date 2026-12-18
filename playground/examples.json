@@ -45,24 +45,9 @@
         "media": "/playground/media/mnist_interpolation.mp4"
     },
     {
-        "title": "Celebrity Faces Generator",
-        "path": "/playground/tests/celebrity_faces_neural_generator.json",
-        "media": "/playground/media/celebrity_faces_neural_generator.mp4"
-    },
-    {
-        "title": "Celebrity Faces Interpolation",
-        "path": "/playground/tests/celebrity_faces_neural_interpolation.json",
-        "media": "/playground/media/celebrity_faces_neural_interpolation.mp4"
-    },
-    {
-        "title": "MNIST PCA data exploration",
-        "path": "/playground/tests/mnist_pca_data_exploration.json",
+        "title": "MNIST exploration",
+        "path": "/playground/tests/mnist_exploration.json",
         "media": "/playground/media/mnist_pca_data_exploration.mp4"
-    },
-    {
-        "title": "MNIST autoencoder bottleneck exploration",
-        "path": "/playground/tests/mnist_autoencoder_bottleneck_exploration.json",
-        "media": "/playground/media/mnist_autoencoder_bottleneck_exploration.mp4"
     },
     {
         "title": "MNIST PCA data compression",
@@ -85,19 +70,24 @@
         "media": "/playground/media/mnist_2d_embedding_decoder.mp4"
     },
     {
-        "title": "Celebrity faces PCA data exploration",
-        "path": "/playground/tests/celebrity_faces_pca_data_exploration.json",
+        "title": "Celebrity Faces Generator",
+        "path": "/playground/tests/celebrity_faces_neural_generator.json",
+        "media": "/playground/media/celebrity_faces_neural_generator.mp4"
+    },
+    {
+        "title": "Celebrity Faces Interpolation",
+        "path": "/playground/tests/celebrity_faces_neural_interpolation.json",
+        "media": "/playground/media/celebrity_faces_neural_interpolation.mp4"
+    },
+    {
+        "title": "Celebrity faces exploration",
+        "path": "/playground/tests/celebrity_faces_exploration.json",
         "media": "/playground/media/celebrity_faces_pca_data_exploration.mp4"
     },
     {
         "title": "Celebrity faces data projection",
         "path": "/playground/tests/celebrity_faces_data_proj.json",
         "media": "/playground/media/celebrity_faces_pca_data_proj.mp4"
-    },
-    {
-        "title": "Celebrity faces autoencoder bottleneck exploration",
-        "path": "/playground/tests/celebrity_faces_autoencoder_bottleneck_exploration.json",
-        "media": "/playground/media/celebrity_faces_autoencoder_bottleneck_exploration.mp4"
     },
     {
         "title": "Swiss roll manifold learning",
