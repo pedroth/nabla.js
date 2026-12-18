@@ -123,6 +123,13 @@
                 scrollbar: { alwaysConsumeMouseWheel: false, vertical: "hidden", horizontal: "auto" },
             });
             cell.editor = editor;
+            // On a click Monaco focuses its hidden textarea, still at the old cursor position: the browser scrolls
+            // the page to it (the top of the cell for a tall cell) and the click lands on another line.
+            const textArea = inputDOM.element.querySelector("textarea");
+            if (textArea) {
+                const focus = textArea.focus.bind(textArea);
+                textArea.focus = options => focus({ ...options, preventScroll: true });
+            }
             const updateHeight = () => {
                 const height = Math.max(editor.getContentHeight(), 48);
                 inputDOM.element.style.height = `${height}px`;
