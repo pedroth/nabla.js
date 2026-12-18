@@ -50,14 +50,9 @@
         "media": "/playground/media/mnist_pca_data_exploration.mp4"
     },
     {
-        "title": "MNIST PCA data compression",
-        "path": "/playground/tests/mnist_pca_data_compression.json",
+        "title": "MNIST compression",
+        "path": "/playground/tests/mnist_compression.json",
         "media": "/playground/media/mnist_pca_data_compression.mp4"
-    },
-    {
-        "title": "MNIST PCA autoencoder compression",
-        "path": "/playground/tests/mnist_pca_autoencoder_compression.json",
-        "media": "/playground/media/mnist_pca_autoencoder_compression.mp4"
     },
     {
         "title": "MNIST data projection",
