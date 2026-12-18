@@ -90,14 +90,14 @@
         "media": "/playground/media/celebrity_faces_2d_embedding_decoder.mp4"
     },
     {
-        "title": "Swiss roll manifold learning",
-        "path": "/playground/tests/swiss_roll_manifold_learning.json",
-        "media": "/playground/media/swiss_roll_manifold_learning.mp4"
+        "title": "Mesh manifold learning",
+        "path": "/playground/tests/mesh_manifold_learning.json",
+        "media": "/playground/media/mesh_manifold_learning.mp4"
     },
     {
-        "title": "Swiss roll 2D embedding decoder",
-        "path": "/playground/tests/swiss_roll_2d_embedding_decoder.json",
-        "media": "/playground/media/swiss_roll_2d_embedding_decoder.mp4"
+        "title": "Manifold 2D embedding decoder",
+        "path": "/playground/tests/manifold_2d_embedding_decoder.json",
+        "media": "/playground/media/manifold_2d_embedding_decoder.mp4"
     },
     {
         "title": "MNIST Pixel Nearest Neighbor",
