@@ -85,6 +85,11 @@
         "media": "/playground/media/celebrity_faces_pca_data_proj.mp4"
     },
     {
+        "title": "Celebrity faces 2D embedding decoder",
+        "path": "/playground/tests/celebrity_faces_2d_embedding_decoder.json",
+        "media": "/playground/media/celebrity_faces_2d_embedding_decoder.mp4"
+    },
+    {
         "title": "Swiss roll manifold learning",
         "path": "/playground/tests/swiss_roll_manifold_learning.json",
         "media": "/playground/media/swiss_roll_manifold_learning.mp4"
