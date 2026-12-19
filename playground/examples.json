@@ -100,14 +100,9 @@
         "media": "/playground/media/manifold_2d_embedding_decoder.mp4"
     },
     {
-        "title": "MNIST Pixel Nearest Neighbor",
-        "path": "/playground/tests/mnist_pixel_nearest_neighbor.json",
+        "title": "MNIST Nearest Neighbor",
+        "path": "/playground/tests/mnist_nearest_neighbor.json",
         "media": "/playground/media/mnist_pixel_nearest_neighbor.mp4"
-    },
-    {
-        "title": "MNIST PCA Nearest Neighbor - Hierarchical Neighbor",
-        "path": "/playground/tests/mnist_pca_nearest_neighbor.json",
-        "media": "/playground/media/mnist_pca_nearest_neighbor.mp4"
     },
     {
         "title": "MNIST Neural Weights Nearest Neighbor",
