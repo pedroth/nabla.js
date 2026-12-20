@@ -359,12 +359,13 @@ export class NDArray {
         return index;
     }
 
+    // An index ("3") removes its axis, a range ("2:5", "3:3", ":") keeps it, even with length 1.
     computeNewDim(intervals) {
         const dimBuff = [];
         for (let i = 0; i < intervals.length; i++) {
-            const dx = intervals[i][1] - intervals[i][0];
-            if (dx !== 0) {
-                dimBuff.push(dx + 1);
+            const [xmin, xmax, isRange] = intervals[i];
+            if (isRange) {
+                dimBuff.push(xmax - xmin + 1);
             }
         }
         const newDim = [];
@@ -386,6 +387,12 @@ export class NDArray {
                     intervals[i] = [integer, integer];
                 },
                 2: () => {
+                    // the bounds are inclusive, a range is empty only when it ends before it starts
+                    const start = "" === intervalBounds[0] ? 0 : parseInt(intervalBounds[0]);
+                    const end = "" === intervalBounds[1] ? this.dim[i] - 1 : parseInt(intervalBounds[1]);
+                    if (end < start) {
+                        throw new Error(`empty interval xmax : ${end} < xmin : ${start}`);
+                    }
                     const xmin = Math.max(
                         0,
                         Math.min(
@@ -400,11 +407,7 @@ export class NDArray {
                             "" === intervalBounds[1] ? this.dim[i] - 1 : parseInt(intervalBounds[1])
                         )
                     );
-                    const myInterval = [xmin, xmax];
-                    if (xmax - xmin === 0) {
-                        throw new Error(`empty interval xmax : ${xmax} < xmin : ${xmin}`);
-                    }
-                    intervals[i] = myInterval;
+                    intervals[i] = [xmin, xmax, true];
                 }
             };
             bounds2actions[intervalBounds.length]();

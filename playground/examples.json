@@ -350,6 +350,11 @@
         "media": "/playground/media/array.webp"
     },
     {
+        "title": "NDArray image operations",
+        "path": "/playground/tests/ndarray_image_operations.json",
+        "media": "/playground/media/ndarray_image_operations.mp4"
+    },
+    {
         "title": "Stream (lazy lists)",
         "path": "/playground/tests/stream.json",
         "media": "/playground/media/stream.webp"

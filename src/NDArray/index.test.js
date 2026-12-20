@@ -379,6 +379,26 @@ test("invalid inputs throw", () => {
   expect(() => a.get([0, 0, 0])).toThrow("Size dimension incorrect");
   expect(() => a.get("0,0,0")).toThrow("Size dimension incorrect");
   expect(() => a.get([2, 0])).toThrow("index out of bounds");
-  expect(() => a.get("1:1,0")).toThrow("empty interval");
+  expect(() => a.get("1:0,0")).toThrow("empty interval");
   expect(() => a.set({}, 1)).toThrow("set only accepts");
+});
+
+test("a range of length 1 keeps its axis, an index removes it", () => {
+  const a = NDArray.of([[1, 2, 3], [4, 5, 6]]);
+  const row = a.get("1:1,:");
+  expect(row.shape()).toEqual([1, 3]);
+  expect(row.toArray()).toEqual([[4, 5, 6]]);
+  expect(a.get("1,:").shape()).toEqual([3]);
+  expect(a.get(":,2:2").toArray()).toEqual([[3], [6]]);
+  expect(a.get("1:1,2:2").toArray()).toEqual([[6]]);
+  expect(a.get("1,2")).toBe(6);
+  // ":" on an axis of length 1
+  const single = NDArray.of([[7, 8]]);
+  expect(single.get(":,:").toArray()).toEqual([[7, 8]]);
+  expect(single.get(":,1").toArray()).toEqual([8]);
+  // set with a range of length 1
+  const b = NDArray.of([[1, 2, 3], [4, 5, 6]]);
+  b.set("0:0,:", NDArray.of([[9, 9, 9]]));
+  expect(b.toArray()).toEqual([[9, 9, 9], [4, 5, 6]]);
+  expect(() => a.get("2:1,0")).toThrow("empty interval");
 });
