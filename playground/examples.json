@@ -355,6 +355,11 @@
         "media": "/playground/media/ndarray_image_operations.mp4"
     },
     {
+        "title": "NDArray linear algebra",
+        "path": "/playground/tests/ndarray_linear_algebra.json",
+        "media": "/playground/media/ndarray_linear_algebra.mp4"
+    },
+    {
         "title": "Stream (lazy lists)",
         "path": "/playground/tests/stream.json",
         "media": "/playground/media/stream.webp"

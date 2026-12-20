@@ -16,6 +16,7 @@ import {
 import { NArray } from "../src/NArray/index.js";
 import { NMath } from "../src/NMath/index.js";
 import { Symbolic } from "../src/Symbolic/index.js";
+import { parse as parseMarkdown, render as renderMarkdown } from "https://cdn.jsdelivr.net/npm/nabladown.js/dist/web/index.js";
 import DOM from "./DomBuilder.js";
 import { SOURCE, useState } from "./utils.js";
 
@@ -596,6 +597,34 @@ IO.status = function (text = "", { width = 500 } = {}) {
         error,
         run,
         toVisual: () => ({ type: "canvas", value: () => line.build() }),
+    };
+};
+
+/**
+ * Creates a block of markdown, LaTeX included (`$...$` inline, `$$...$$` displayed), rendered with nabladown.
+ * @param {string} [text=""] - Initial markdown.
+ * @returns {object} Markdown block with:
+ * - `set(text)`: renders new markdown in place. Renders finish asynchronously; when several are pending,
+ *   only the last one is shown, so a slider that calls `set` at each move never ends on an older text.
+ * - `toVisual()`: visual descriptor, to use in a cell or in `IO.UI`.
+ */
+IO.markdown = function (text = "") {
+    const block = DOM.of("div").addClass("ui-markdown");
+    let latest = 0;
+    const set = async text => {
+        const id = ++latest;
+        try {
+            const element = await renderMarkdown(parseMarkdown(`${text}\n`));
+            if (id === latest) block.map(container => container.replaceChildren(element));
+        } catch (error) {
+            console.error(error);
+            if (id === latest) block.map(container => { container.textContent = `Error: ${error?.message ?? error}`; });
+        }
+    };
+    set(text);
+    return {
+        set,
+        toVisual: () => ({ type: "canvas", value: () => block.build() }),
     };
 };
 
