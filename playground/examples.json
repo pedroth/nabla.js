@@ -250,11 +250,6 @@
         "media": "/playground/media/point_cloud_uniformization.mp4"
     },
     {
-        "title": "Point cloud uniformization II",
-        "path": "/playground/tests/point_cloud_uniformization_II.json",
-        "media": "/playground/media/point_cloud_uniformization_II.mp4"
-    },
-    {
         "title": "Mesh uniformization",
         "path": "/playground/tests/mesh_uniformization.json",
         "media": "/playground/media/mesh_uniformization.mp4"
