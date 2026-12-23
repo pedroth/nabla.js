@@ -115,21 +115,6 @@
         "media": "/playground/media/mnist_kmeans_clustering.mp4"
     },
     {
-        "title": "MNIST Laplacian K-means clustering",
-        "path": "/playground/tests/mnist_laplacian_kmeans.json",
-        "media": "/playground/media/mnist_laplacian_kmeans.mp4"
-    },
-    {
-        "title": "MNIST PCA spectral clustering",
-        "path": "/playground/tests/mnist_pca_spectral_clustering.json",
-        "media": "/playground/media/mnist_pca_spectral_clustering.mp4"
-    },
-    {
-        "title": "MNIST autoencoder K-means clustering",
-        "path": "/playground/tests/mnist_autoencoder_kmeans_clustering.json",
-        "media": "/playground/media/mnist_autoencoder_kmeans_clustering.mp4"
-    },
-    {
         "title": "MNIST Wasserstein K-means clustering",
         "path": "/playground/tests/mnist_wasserstein_kmeans_clustering.json",
         "media": "/playground/media/mnist_wasserstein_kmeans_clustering.mp4"
