@@ -170,6 +170,11 @@
         "media": "/playground/media/mnist_density_optimal_transport.mp4"
     },
     {
+        "title": "MNIST Drawn Optimal Transport",
+        "path": "/playground/tests/mnist_drawn_optimal_transport.json",
+        "media": "/playground/media/mnist_drawn_optimal_transport.mp4"
+    },
+    {
         "title": "Neural Point cloud SDFs",
         "path": "/playground/tests/point_cloud_sdfs.json",
         "media": "/playground/media/point_cloud_sdfs.mp4"
