@@ -375,10 +375,10 @@
         if (!match) return null;
         const exampleIndex = parseInt(match[1], 10);
         try {
-            const examplesRes = await fetch(SOURCE + '/playground/examples.json');
+            const examplesRes = await fetch(SOURCE + '/playground/examples.json', { cache: 'no-cache' });
             const examples = await examplesRes.json();
             const example = examples[exampleIndex];
-            const testRes = await fetch(SOURCE + example.path);
+            const testRes = await fetch(SOURCE + example.path, { cache: 'no-cache' });
             const testCells = await testRes.json();
             if (!Array.isArray(testCells) || testCells.length === 0) return null;
             return testCells.map(({ input }) => {

@@ -77,6 +77,23 @@ HKmeans.new = function(data, options = {}) {
         return levels.map(level => level.map(node => NMath.vec.fromArray(node.center.components.slice())));
     };
 
+    // labels[level][i] is the index, in getLevels()[level], of the cluster containing data[i]
+    ans.getLabels = () => {
+        requireFit();
+        return levels.map(level => {
+            const labels = new Array(points.length);
+            level.forEach((cluster, label) => {
+                const pending = [cluster];
+                while (pending.length > 0) {
+                    const node = pending.pop();
+                    if (node.children.length === 0) labels[node.index] = label;
+                    else for (const child of node.children) pending.push(child);
+                }
+            });
+            return labels;
+        });
+    };
+
     function requireFit() {
         if (!root) throw new Error("fit must be called before querying");
     }

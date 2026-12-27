@@ -252,7 +252,7 @@
 
     const createMedia = src => src.endsWith(".mp4") ? createVideo(src) : createImage(src);
 
-    fetch(SOURCE + '/playground/examples.json')
+    fetch(SOURCE + '/playground/examples.json', { cache: 'no-cache' })
         .then(response => response.json())
         .then(examples => {
             examples.forEach((example, index) => {

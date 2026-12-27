@@ -96,3 +96,23 @@ test("validates data, options, queries and folds", () => {
     expect(() => model.udf([1], 0)).toThrow();
     expect(() => model.udf([1], 1, null)).toThrow();
 });
+
+test("labels tell which cluster of each level contains each point", () => {
+    const data = Array.from({ length: 40 }, (_, i) => NMath.vec((i * 17 % 31) - 15, (i * 11 % 19) - 9));
+    const model = HKmeans.new(data, { rho: 0.5 }).fit();
+    const levels = model.getLevels();
+    const labels = model.getLabels();
+    expect(labels.length).toBe(levels.length);
+    expect(labels[0]).toEqual(data.map((_, i) => i));
+    expect(labels.at(-1)).toEqual(data.map(() => 0));
+    labels.forEach((level, l) => {
+        expect(new Set(level).size).toBe(levels[l].length);
+        if (l === 0) return;
+        // hierarchy: points sharing a cluster keep sharing it on coarser levels
+        const parents = new Map();
+        labels[l - 1].forEach((child, i) => {
+            if (!parents.has(child)) parents.set(child, level[i]);
+            expect(level[i]).toBe(parents.get(child));
+        });
+    });
+});

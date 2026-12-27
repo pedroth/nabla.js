@@ -205,6 +205,11 @@
         "media": "/playground/media/point_cloud_clustering.mp4"
     },
     {
+        "title": "Mesh hierarchical K-means clustering",
+        "path": "/playground/tests/mesh_hkmeans_clustering.json",
+        "media": "/playground/media/mesh_hkmeans_clustering.mp4"
+    },
+    {
         "title": "Point cloud compression",
         "path": "/playground/tests/point_cloud_compression.json",
         "media": "/playground/media/point_cloud_compression.mp4"
@@ -290,6 +295,16 @@
         "media": "/playground/media/pbd_ragdoll.mp4"
     },
     {
+        "title": "NDArray image operations",
+        "path": "/playground/tests/ndarray_image_operations.json",
+        "media": "/playground/media/ndarray_image_operations.mp4"
+    },
+    {
+        "title": "NDArray linear algebra",
+        "path": "/playground/tests/ndarray_linear_algebra.json",
+        "media": "/playground/media/ndarray_linear_algebra.mp4"
+    },
+    {
         "title": "Math test",
         "path": "/playground/tests/math_test.json",
         "media": "/playground/media/math_test.webp"
@@ -333,16 +348,6 @@
         "title": "Array (continuous lists)",
         "path": "/playground/tests/array.json",
         "media": "/playground/media/array.webp"
-    },
-    {
-        "title": "NDArray image operations",
-        "path": "/playground/tests/ndarray_image_operations.json",
-        "media": "/playground/media/ndarray_image_operations.mp4"
-    },
-    {
-        "title": "NDArray linear algebra",
-        "path": "/playground/tests/ndarray_linear_algebra.json",
-        "media": "/playground/media/ndarray_linear_algebra.mp4"
     },
     {
         "title": "Stream (lazy lists)",
