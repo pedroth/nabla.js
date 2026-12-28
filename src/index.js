@@ -31,3 +31,4 @@ export * from "./OptimalTransport/index.js";
 export * from "./PBD/index.js";
 export * from "./Mesh/index.js";
 
+export * from "./Utils/index.js";

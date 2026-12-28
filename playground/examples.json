@@ -30,11 +30,6 @@
         "media": "/playground/media/two_spirals_kernel_ridge.mp4"
     },
     {
-        "title": "MicroGPT: next character prediction on the New Testament",
-        "path": "/playground/tests/microgpt_new_testament.json",
-        "media": "/playground/media/microgpt_new_testament.mp4"
-    },
-    {
         "title": "MNIST Generator",
         "path": "/playground/tests/mnist_generator.json",
         "media": "/playground/media/mnist_neural_generator.mp4"
@@ -230,11 +225,6 @@
         "media": "/playground/media/geodesic_heat_flow.mp4"
     },
     {
-        "title": "Geodesic heat flow II",
-        "path": "/playground/tests/geodesic_heat_flow_II.json",
-        "media": "/playground/media/geodesic_heat_flow_II.mp4"
-    },
-    {
         "title": "Poisson equation on point clouds",
         "path": "/playground/tests/poisson_equation.json",
         "media": "/playground/media/poisson_equation.mp4"
@@ -303,6 +293,11 @@
         "title": "NDArray linear algebra",
         "path": "/playground/tests/ndarray_linear_algebra.json",
         "media": "/playground/media/ndarray_linear_algebra.mp4"
+    },
+    {
+        "title": "MicroGPT: next character prediction on the New Testament",
+        "path": "/playground/tests/microgpt_new_testament.json",
+        "media": "/playground/media/microgpt_new_testament.mp4"
     },
     {
         "title": "Math test",

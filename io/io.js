@@ -96,6 +96,45 @@ IO.loadSpiralData = function ({ samplesPerClass = 200, turns = 1.5, noise = 0.02
     return { x, y };
 };
 
+/**
+ * Generates points on a swiss roll with a square hole: the spiral (t cos t, t sin t, h),
+ * uniform in arc length and height. Coordinates are not rescaled.
+ * @param {object} [options]
+ * @param {number} [options.columns=42] - Samples along the roll.
+ * @param {number} [options.rows=22] - Samples along the height.
+ * @param {number} [options.noise=0.3] - Maximum uniform noise added to each coordinate.
+ * @param {number} [options.hole=20] - Side of the hole in the middle of the unrolled roll, 0 for no hole.
+ * @returns {{x: object[], y: number[]}} Three-dimensional vectors and their positions along the roll, in [0, 1].
+ */
+IO.loadSwissRollData = function ({ columns = 42, rows = 22, noise = 0.3, hole = 20 } = {}) {
+    if (!Number.isInteger(columns) || columns < 1 || !Number.isInteger(rows) || rows < 1) {
+        throw new Error("columns and rows must be positive integers");
+    }
+    if (!Number.isFinite(noise) || noise < 0) {
+        throw new Error("noise must be a non-negative finite number");
+    }
+    if (!Number.isFinite(hole) || hole < 0) {
+        throw new Error("hole must be a non-negative finite number");
+    }
+
+    const T0 = 1.5 * Math.PI, T1 = 4.5 * Math.PI, HEIGHT = 50;
+    const LENGTH = (T1 * T1 - T0 * T0) / 2; // arc length ~ (t^2 - T0^2) / 2
+    const jitter = () => noise * (2 * Math.random() - 1);
+    const x = [];
+    const y = [];
+    for (let a = 0; a < columns; a++) {
+        for (let b = 0; b < rows; b++) {
+            const u = (a + Math.random()) / columns;
+            const t = Math.sqrt(T0 * T0 + u * (T1 * T1 - T0 * T0));
+            const h = HEIGHT * (b + Math.random()) / rows;
+            if (Math.abs(u * LENGTH - LENGTH / 2) < hole / 2 && Math.abs(h - HEIGHT / 2) < hole / 2) continue;
+            x.push(NMath.vec(t * Math.cos(t) + jitter(), t * Math.sin(t) + jitter(), h + jitter()));
+            y.push((t - T0) / (T1 - T0));
+        }
+    }
+    return { x, y };
+};
+
 // ---------------------------------------------------------------------------
 // MNIST data and drawing
 // ---------------------------------------------------------------------------
