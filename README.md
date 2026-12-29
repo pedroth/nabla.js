@@ -109,11 +109,11 @@ The focus is on clarity, correctness, and educational value rather than performa
     - Uniformization with conformalized mean curvature flow
     - Circular coordinates from harmonic 1-forms
 - Generative models
-    - Flow matching: spiral, bunny and MNIST
-    - Unsigned distance field gradient flow: spiral, bunny and MNIST
+    - Flow matching: spiral, meshes and MNIST
+    - Unsigned distance field gradient flow: spiral, meshes and MNIST
     - MicroGPT: character level GPT (after Karpathy's microGPT) trained on the New Testament, next character prediction
 - Optimal transport
-    - Spiral and bunny point cloud interpolation
+    - Spiral and mesh point cloud interpolation
     - MNIST interpolation (pixels, densities and drawings)
 - Soft body simulation (position based dynamics)
     - Point cloud

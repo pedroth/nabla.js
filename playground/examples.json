@@ -130,17 +130,17 @@
         "media": "/playground/media/spiral_optimal_transport.mp4"
     },
     {
-        "title": "Bunny Flow Matching",
+        "title": "Mesh Flow Matching",
         "path": "/playground/tests/bunny_flow_matching.json",
         "media": "/playground/media/bunny_flow_matching.mp4"
     },
     {
-        "title": "Bunny UDF Gradient Flow",
+        "title": "Mesh UDF Gradient Flow",
         "path": "/playground/tests/bunny_udf_gradient_flow.json",
         "media": "/playground/media/bunny_udf_gradient_flow.mp4"
     },
     {
-        "title": "Bunny Optimal Transport",
+        "title": "Mesh Optimal Transport",
         "path": "/playground/tests/bunny_optimal_transport.json",
         "media": "/playground/media/bunny_optimal_transport.mp4"
     },
@@ -180,7 +180,7 @@
         "media": "/playground/media/point_cloud_kernel_sdfs.mp4"
     },
     {
-        "title": "Bunny hierarchical K-means UDF",
+        "title": "Mesh hierarchical K-means UDF",
         "path": "/playground/tests/bunny_hkmeans_udf.json",
         "media": "/playground/media/bunny_hkmeans_udf.mp4"
     },
