@@ -1,7 +1,0 @@
-[
-    {"input": "List.of(1, 2, 3, 4, 5).filter(x => x % 2 === 0).map(x => x * 10);"},
-    {"input": "// a playlist: these operations return new lists\nconst rock = List.of(\"Creep\", \"Zombie\", \"Africa\");\nconst pop = List.of(\"Dreams\", \"Believer\");\nconst party = rock.union(pop);\n[\"party: \" + party, \"sorted: \" + party.sort((a, b) => a.localeCompare(b)), \"reversed: \" + party.reverse(), \"rock: \" + rock].join(\"\\n\");"},
-    {"input": "// flatMap: one list per element, all joined\nList.of(\"to be\", \"or not\", \"to be\").flatMap(line => List.fromArray(line.split(\" \")));"},
-    {"input": "// every card of a small deck\nconst ranks = List.of(\"A\", \"K\", \"Q\");\nconst suits = List.of(\"♠\", \"♥\");\nranks.flatMap(rank => suits.map(suit => rank + suit));"},
-    {"input": "// prod: the same pairs without writing the two loops\nranks.prod(suits);"}
-]

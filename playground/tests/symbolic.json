@@ -1,9 +1,0 @@
-[
-	{"input": "const {realVar, real, complex, vec, covec, add, sub, mul, div, poly, exp, log, derivative, vectorVar, covectorVar, compile} = Symbolic;"},
-	{"input": "realVar(\"x\").add(realVar(\"y\"));"},
-	{"input": "realVar(\"x\").sub(realVar(\"y\"));"},
-	{"input": "realVar(\"x\").mul(realVar(\"y\"));"},
-	{"input": "realVar(\"x\").div(realVar(\"y\"));"},
-	{"input": "realVar(\"x\").add(realVar(\"y\")).mul(realVar(\"x\").sub(realVar(\"y\")));"},
-	{"input": "realVar(\"x\").mul(real(3)).div(realVar(\"y\").add(realVar(\"x\")));"}
-]

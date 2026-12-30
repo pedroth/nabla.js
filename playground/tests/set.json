@@ -1,6 +1,0 @@
-[
-    {"input": "// repeated elements are kept once\nNSet.of(1, 2, 2, 3, 3);"},
-    {"input": "// friends of friends\nconst teresa = NSet.of(\"francis\", \"clare\", \"augustine\");\nconst cecilia = NSet.of(\"clare\", \"augustine\", \"benedict\");\n[\"in common: \" + teresa.intersection(cecilia), \"everyone: \" + teresa.union(cecilia), \"only teresa: \" + teresa.filter(x => !cecilia.contains(x))].join(\"\\n\");"},
-    {"input": "// Jaccard similarity: shared words over all words\nconst wordsOf = sentence => NSet.fromArray(sentence.split(\" \"));\nconst similarity = (a, b) => wordsOf(a).intersection(wordsOf(b)).size() / wordsOf(a).union(wordsOf(b)).size();\n[similarity(\"the cat sat on the mat\", \"the cat sat on the hat\"), similarity(\"the cat sat\", \"a dog ran\")];"},
-    {"input": "// every possible pizza: all the subsets of the toppings\nconst toppings = NSet.of(\"basil\", \"ham\", \"olives\");\nNSet.powerSet(toppings).toArray().map(pizza => \"tomato \" + pizza).join(\"\\n\");"}
-]

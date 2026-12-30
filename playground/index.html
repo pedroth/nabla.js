@@ -36,7 +36,7 @@
     const SOURCE = isGithub ? "/nabla.js" : "";
 
 
-    const { DOM, useState, debounce, svg, codeEval, NablaStorage } = await import(SOURCE + "/io/index.js")
+    const { DOM, useState, debounce, svg, codeEval, NablaStorage, parseCells } = await import(SOURCE + "/io/index.js")
 
     //========================================================================================
     /*                                                                                      *
@@ -379,11 +379,10 @@
             const examples = await examplesRes.json();
             const example = examples[exampleIndex];
             const testRes = await fetch(SOURCE + example.path, { cache: 'no-cache' });
-            const testCells = await testRes.json();
-            if (!Array.isArray(testCells) || testCells.length === 0) return null;
-            return testCells.map(({ input }) => {
+            if (!testRes.ok) throw new Error(`${example.path}: ${testRes.status}`);
+            return parseCells(await testRes.text()).map(input => {
                 const c = cell(crypto.randomUUID());
-                c.setCellState(() => ({ input: input || "" }));
+                c.setCellState(() => ({ input }));
                 return c;
             });
         } catch (e) {

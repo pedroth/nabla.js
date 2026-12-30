@@ -1,7 +1,0 @@
-[
-    {"input":"[Either.left(1).map(x => x + 1), Either.right(1).map(x => x + 1)];"},
-    {"input":"const parseIntE = s => {\n    const n = Number(s);\n    return isNaN(n) ? Either.left(\"Not a number\") : Either.right(Math.trunc(n));\n};\nconst reciprocal = x => x === 0 ? Either.left(\"Division by zero\") : Either.right(1.0 / x);\nparseIntE(\"5\").flatMap(reciprocal);"},
-    {"input":"parseIntE(\"0\").flatMap(reciprocal).orRight(() => 0);"},
-    {"input":"// validation: the first error stops the chain\nconst require = (test, message) => value => test(value) ? Either.right(value) : Either.left(message);\nconst checkAge = text => parseIntE(text)\n    .flatMap(require(age => age >= 0, \"Age cannot be negative\"))\n    .flatMap(require(age => age >= 18, \"Too young\"));\n[\"42\", \"7\", \"-1\", \"abc\"].map(text => text + \" -> \" + checkAge(text)).join(\"\\n\");"},
-    {"input":"// split a batch into the good and the bad rows\nconst results = [\"30\", \"x\", \"55\", \"12\"].map(checkAge);\nconst accepted = results.filter(r => r.isRight()).map(r => r.orRight());\nconst rejected = results.filter(r => r.isLeft()).map(r => r.orLeft());\n[\"accepted: \" + accepted.join(\", \"), \"rejected: \" + rejected.join(\", \")].join(\"\\n\");"}
-]

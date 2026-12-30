@@ -36,6 +36,14 @@ export const NablaStorage = (() => {
     };
 })();
 
+// A demo is a .js file, its cells are separated by lines that are exactly `// %%`.
+export function parseCells(source) {
+    return source
+        .replace(/\r\n/g, "\n")
+        .split(/^\/\/ %%[ \t]*$/m)
+        .map(cell => cell.replace(/^\n+/, "").trimEnd());
+}
+
 export function useState(defaultState) {
     let state = defaultState;
     let onChangeLambda = [];

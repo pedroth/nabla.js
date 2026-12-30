@@ -1,6 +1,0 @@
-[
-    {"input": "// first in, first out\nnew Queue().enqueue(\"a\").enqueue(\"b\").enqueue(\"c\").dequeue().orElse();"},
-    {"input": "new Queue().dequeue().orElse(() => \"queue is empty\");"},
-    {"input": "// Josephus: people in a circle, every third one leaves\nconst circle = new Queue();\n[\"Teresa\", \"Francis\", \"Clare\", \"Augustine\", \"Cecilia\", \"Benedict\", \"Dominic\"].forEach(name => circle.enqueue(name));\nconst leaving = [];\nwhile (circle.size() > 1) {\n    circle.enqueue(circle.dequeue().orElse());\n    circle.enqueue(circle.dequeue().orElse());\n    leaving.push(circle.dequeue().orElse());\n}\n[\"out: \" + leaving.join(\", \"), \"last one: \" + circle.peek().orElse()].join(\"\\n\");"},
-    {"input": "// counting in binary: take a number from the front, put it back twice with a 0 and a 1 added\nconst binary = new Queue().enqueue(\"1\");\nconst numbers = [];\nwhile (numbers.length < 10) {\n    const number = binary.dequeue().orElse();\n    numbers.push(number);\n    binary.enqueue(number + \"0\").enqueue(number + \"1\");\n}\nnumbers;"}
-]

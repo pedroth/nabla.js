@@ -1,7 +1,0 @@
-[
-    {"input":"Pair.of(1, 2).mapLeft(x => x * 10);"},
-    {"input":"[Pair.of(\"hello\", \"world\").left(), Pair.of(\"hello\", \"world\").right()];"},
-    {"input":"// minimum and maximum in one pass\nconst range = [7, 2, 9, 4, 11, 3].reduce(\n    (best, x) => Pair.of(Math.min(best.left(), x), Math.max(best.right(), x)),\n    Pair.of(Infinity, -Infinity)\n);\nrange;"},
-    {"input":"// average, carrying the sum and the count together\n[7, 2, 9, 4, 11, 3]\n    .reduce((acc, x) => Pair.of(acc.left() + x, acc.right() + 1), Pair.of(0, 0))\n    .fold(0, (sum, count) => sum / count);"},
-    {"input":"// Fibonacci: each step turns (a, b) into (b, a + b)\nlet step = Pair.of(0, 1);\nfor (let i = 0; i < 20; i++) step = Pair.of(step.right(), step.left() + step.right());\nstep;"}
-]
