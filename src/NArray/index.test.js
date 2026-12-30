@@ -212,3 +212,10 @@ test("groupBy", () => {
     expect(groups.get("even").orElse().toArray()).toEqual([2, 4, 6]);
     expect(groups.get("odd").orElse().toArray()).toEqual([1, 3, 5]);
 });
+
+test("sort ignores the unused capacity of the buffer", () => {
+    const filtered = NArray.of(5, 1, 4, 2, 3).filter(x => x > 1);
+    expect(filtered.sort().toArray()).toEqual([2, 3, 4, 5]);
+    const pushed = new NArray().push({ v: 2 }).push({ v: 1 });
+    expect(pushed.sort((a, b) => a.v - b.v).toArray()).toEqual([{ v: 1 }, { v: 2 }]);
+});

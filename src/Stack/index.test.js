@@ -51,3 +51,16 @@ test("size reflects current element count", () => {
     s.pop();
     expect(s.size()).toBe(1);
 });
+
+test("falsy values are kept, also through a queue of stacks", () => {
+    const stack = new Stack().push(0).push("").push(false).push(null).push(1);
+    expect(stack.size()).toBe(5);
+    expect(stack.pop().orElse()).toBe(1);
+    stack.pop();
+    expect(stack.pop().orElse()).toBe(false);
+    expect(stack.pop().orElse()).toBe("");
+    expect(stack.size()).toBe(1);
+    expect(stack.pop().orElse()).toBe(0);
+    expect(stack.isEmpty()).toBe(true);
+    expect(new Stack(0).size()).toBe(1);
+});

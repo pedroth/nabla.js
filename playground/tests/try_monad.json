@@ -1,8 +1,7 @@
 [
-    {"input": "Try.success(42).map(x => x + 1).orCatch();"},
-    {"input": "Try.fail(\"something went wrong\").orCatch(e => \"Error: \" + e);"},
-    {"input": "Try.success(10).flatMap(x => Try.success(x * 2)).orCatch();"},
-    {"input": "Try.fail(\"oops\").map(x => x + 1).orCatch(e => \"Caught: \" + e);"},
-    {"input": "Try.success(5).map(x => x * x).isSuccess();"},
-    {"input": "Try.fail(\"error\").failMap(e => Try.success(\"recovered\")).orCatch();"}
+    {"input":"Try.success(42).map(x => x + 1).orCatch();"},
+    {"input":"// turns code that throws into a value\nconst attempt = f => {\n    try {\n        return Try.success(f());\n    } catch (error) {\n        return Try.fail(error.message);\n    }\n};\nconst parse = text => attempt(() => JSON.parse(text));\nparse('{\"port\": 8080}').map(config => config.port).orCatch(() => 3000);"},
+    {"input":"// a broken input takes the fallback, map is skipped\nparse(\"{port: oops\").map(config => config.port).orCatch(() => 3000);"},
+    {"input":"// failMap recovers from a failure and goes on\nparse(\"8080;9090\")\n    .failMap(() => attempt(() => JSON.parse(\"[\" + \"8080;9090\".replace(\";\", \",\") + \"]\")))\n    .map(ports => \"ports: \" + ports.join(\" and \"))\n    .orCatch(error => \"Error: \" + error);"},
+    {"input":"// flatMap chains steps that can each fail\nconst sqrt = x => x < 0 ? Try.fail(\"no real square root of \" + x) : Try.success(Math.sqrt(x));\n[\"16\", \"-4\", \"four\"]\n    .map(text => text + \" -> \" + parse(text).flatMap(sqrt).orCatch(error => \"failed, \" + error))\n    .join(\"\\n\");"}
 ]

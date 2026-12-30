@@ -1,10 +1,6 @@
 [
-    {"input":"new Tree().put(5, \"five\").put(2, \"two\").put(8, \"eight\").get(2).orElse();"},
-    {"input":"new Tree().put(5, \"five\").get(3).orElse(() => \"key not found\");"},
-    {"input":"new Tree().put(5, \"five\").put(5, \"FIVE\").get(5).orElse();"},
-    {"input":"new Tree().put(1, \"a\").put(2, \"b\").put(3, \"c\").size();"},
-    {"input":"new Tree().put(3, \"c\").put(1, \"a\").put(2, \"b\").has(2);"},
-    {"input":"(() => { const t = new Tree(); [7, 3, 9, 1, 5, 8, 2].forEach(x => t.put(x, x * 10)); return t.getEntries().map(p => p.left()).toString(); })();"},
-    {"input":"(() => { const t = new Tree((a, b) => a.localeCompare(b)); [\"pear\", \"apple\", \"fig\", \"banana\"].forEach(w => t.put(w, w.length)); return t.getEntries().map(p => p.toString()).toString(); })();"},
-    {"input":"(() => { const t = new Tree(); for (let i = 0; i < 1023; i++) t.put(i, i); const depth = n => n === null ? 0 : 1 + Math.max(depth(n.left), depth(n.right)); return `size: ${t.size()}, depth: ${depth(t.root)} (a naive BST with sorted inserts would have depth 1023)`; })();"}
+    {"input": "new Tree().put(5, \"five\").put(2, \"two\").put(8, \"eight\").get(2).orElse();"},
+    {"input": "// entries come out sorted by key, however they were put in\nfunction highestFirst(a, b) {\n    return b - a;\n}\nconst board = new Tree(highestFirst);\nboard.put(720, \"Teresa\");\nboard.put(450, \"Francis\");\nboard.put(910, \"Clare\");\nboard.put(680, \"Augustine\");\nboard.put(830, \"Cecilia\");\nconst ranking = [];\nfor (const entry of board.getEntries().toArray()) {\n    ranking.push(entry.right() + \" \" + entry.left());\n}\nranking.join(\"\\n\");"},
+    {"input": "// a dictionary kept in order gives autocomplete\nfunction alphabetical(a, b) {\n    return a.localeCompare(b);\n}\nconst words = new Tree(alphabetical);\nfor (const word of \"car cat cart dog carbon door cargo apple\".split(\" \")) {\n    words.put(word, word.length);\n}\nconst matches = [];\nfor (const entry of words.getEntries().toArray()) {\n    if (entry.left().startsWith(\"car\")) matches.push(entry.left());\n}\nmatches;"},
+    {"input": "// random balancing: sorted insertions still give a shallow tree\nconst big = new Tree();\nfor (let i = 0; i < 1023; i++) big.put(i, i);\nfunction depth(node) {\n    if (node === null) return 0;\n    return 1 + Math.max(depth(node.left), depth(node.right));\n}\n\"size: \" + big.size() + \", depth: \" + depth(big.root) + \" (a naive search tree would have depth 1023)\";"}
 ]

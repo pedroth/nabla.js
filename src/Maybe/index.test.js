@@ -69,7 +69,7 @@ test("isSome", () => {
 test("isNone", () => {
     expect(Maybe.some(1).isNone()).toBe(false);
     expect(Maybe.none().isNone()).toBe(true);
-    expect(Maybe.of(0).isNone()).toBe(true);
+    expect(Maybe.of(0).isNone()).toBe(false);
     expect(Maybe.of("a").isNone()).toBe(false);
 });
 

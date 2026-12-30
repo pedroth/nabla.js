@@ -4,9 +4,10 @@ import { Maybe } from "../Maybe/index.js";
 // Immutable Stack Implementation
 export class Stack {
     constructor(head, tail) {
-        this.head = head || null;
-        this.tail = tail || null;
-        this._size = head ? (tail ? tail._size + 1 : 1) : 0;
+        // 0, "" and false are elements, so only null and undefined mean "no head"
+        this.head = head ?? null;
+        this.tail = tail ?? null;
+        this._size = this.tail ? this.tail._size + 1 : (this.head === null ? 0 : 1);
     }
 
     size() {

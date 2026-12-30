@@ -1,9 +1,6 @@
 [
-    {"input":"PQueue.ofArray([5, 3, 8, 1, 9, 2]).peek();"},
-    {"input":"(() => { const q = PQueue.ofArray([5, 3, 8, 1, 9, 2]); const sorted = []; while (q.size() > 0) sorted.push(q.pop()); return sorted; })();"},
-    {"input":"(() => { const q = PQueue.ofArray([5, 3, 8, 1, 9, 2], (a, b) => b - a); const sorted = []; while (q.size() > 0) sorted.push(q.pop()); return sorted; })();"},
-    {"input":"new PQueue().push(4).push(2).push(7).size();"},
-    {"input":"new PQueue().pop() ?? \"queue is empty\";"},
-    {"input":"(() => { const tasks = new PQueue((a, b) => a.priority - b.priority); tasks.push({ name: \"write docs\", priority: 3 }).push({ name: \"fix bug\", priority: 1 }).push({ name: \"review PR\", priority: 2 }); const order = []; while (tasks.size() > 0) order.push(tasks.pop().name); return order.join(\" -> \"); })();"},
-    {"input":"(() => { const k = 3; const data = [12, 4, 98, 33, 7, 61, 45, 2]; const top = new PQueue(); data.forEach(x => { top.push(x); if (top.size() > k) top.pop(); }); const out = []; while (top.size() > 0) out.push(top.pop()); return `top ${k}: ${out.reverse()}`; })();"}
+    {"input": "// the smallest element is always the next one out\nPQueue.ofArray([5, 3, 8, 1, 9, 2]).peek();"},
+    {"input": "const q = PQueue.ofArray([5, 3, 8, 1, 9, 2], (a, b) => b - a); // reversed: largest first\nconst sorted = [];\nwhile (q.size() > 0) sorted.push(q.pop());\nsorted;"},
+    {"input": "// emergency room: the most urgent patient goes first, not the one who arrived first\nconst room = new PQueue((a, b) => b.urgency - a.urgency);\nroom.push({ name: \"Teresa\", urgency: 2 });\nroom.push({ name: \"Francis\", urgency: 5 });\nroom.push({ name: \"Clare\", urgency: 1 });\nroom.push({ name: \"Augustine\", urgency: 4 });\nconst order = [];\nwhile (room.size() > 0) order.push(room.pop().name);\norder.join(\" -> \");"},
+    {"input": "// keep only the 3 best scores: when there are 4, the smallest one leaves\nconst podium = new PQueue();\n[12, 4, 98, 33, 7, 61, 45, 2].forEach(score => {\n    podium.push(score);\n    if (podium.size() > 3) podium.pop();\n});\n[podium.pop(), podium.pop(), podium.pop()].reverse();"}
 ]

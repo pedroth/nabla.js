@@ -3,7 +3,7 @@ import { NeuralNet } from "../NeuralNet/index.js";
 
 const { real, realVar, vec, exp, log } = Symbolic;
 
-// A character level GPT, a port of https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95
+// A character level GPT, a port of https://gist.github.com/karpathy/8627fe009c40f57531cb18360106ce95 totally made by ClaudeAI  with src/Symbolic 
 //
 // The architecture is the same as microGPT: token + position embeddings, rmsnorm, multi-head causal self-attention,
 // a relu MLP, residual connections and a linear head, trained with Adam (linear learning rate decay) on the next character.
@@ -25,9 +25,13 @@ const { real, realVar, vec, exp, log } = Symbolic;
 // ---------------------------------------------------------------------------------------------------------------------
 // Symbolic building blocks, they work with arrays of symbolic scalars (like the python lists of Value in microGPT)
 // ---------------------------------------------------------------------------------------------------------------------
-const sum = terms => terms.length === 1
-    ? terms[0]
-    : sum(terms.slice(0, terms.length >> 1)).add(sum(terms.slice(terms.length >> 1)));
+
+// Balanced tree instead of a chain: graph depth is O(log n), so the recursive Symbolic traversals don't overflow the stack.
+const sum = terms => {
+    if (terms.length === 1) return terms[0];
+    const half = terms.length >> 1; // floor(n / 2)
+    return sum(terms.slice(0, half)).add(sum(terms.slice(half)));
+};
 const dot = (a, b) => sum(a.map((ai, i) => ai.mul(b[i])));
 const linear = (x, w) => w.map(row => dot(row, x));
 const softmax = logits => {

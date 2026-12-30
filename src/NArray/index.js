@@ -270,7 +270,7 @@ export class NArray {
     }
 
     sort(comparator = (a, b) => a - b) {
-        const n = this.elements.length;
+        const n = this.length; // the buffer can be larger than the array
         const v = this.elements;
         const stack = new NArray();
         stack.push(0);

@@ -1,6 +1,6 @@
 export class Maybe {
     static of(x) {
-        if (x) {
+        if (x !== null && x !== undefined) {
             return Some.of(x);
         }
         return new None();

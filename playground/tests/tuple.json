@@ -1,9 +1,5 @@
 [
-    {"input": "Tuple.of(1, 2, 3).toString();"},
-    {"input": "Tuple.of(1, 2, 3).get(1).orElse();"},
-    {"input": "Tuple.of(1, 2, 3).map(x => x * x).toString();"},
-    {"input": "Tuple.of(1, 2, 3, 4).filter(x => x > 2).toString();"},
-    {"input": "Tuple.of(1, 2, 3).fold(0, (acc, x) => acc + x);"},
-    {"input": "Tuple.of(1, 2, 3).add(4).toString();"},
-    {"input": "Tuple.of(1, 2).zip(Tuple.of(\"a\", \"b\")).toString();"}
+    {"input":"Tuple.of(1, 2, 3).add(4);"},
+    {"input":"// vectors: add and dot product\nconst u = Tuple.of(1, 2, 3);\nconst v = Tuple.of(4, 5, 6);\nconst added = u.zip(v).map(pair => pair.left() + pair.right());\nconst dot = u.zip(v).fold(0, (total, pair) => total + pair.left() * pair.right());\n[\"u + v = \" + added, \"u . v = \" + dot].join(\"\\n\");"},
+    {"input":"// blend two colors, from orange to blue\nconst orange = Tuple.of(255, 140, 0);\nconst blue = Tuple.of(0, 90, 255);\nconst blend = t => orange.zip(blue).map(pair => Math.round((1 - t) * pair.left() + t * pair.right()));\n[0, 0.25, 0.5, 0.75, 1].map(t => \"t = \" + t + \"  rgb\" + blend(t)).join(\"\\n\");"}
 ]

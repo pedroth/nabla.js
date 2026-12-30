@@ -1,8 +1,6 @@
 [
-    {"input": "NArray.of(1, 2, 3).toString();"},
-    {"input": "NArray.of(1, 2, 3, 4, 5).map(x => x * 2).toString();"},
-    {"input": "NArray.of(1, 2, 3, 4, 5).filter(x => x > 3).toString();"},
-    {"input": "NArray.of(1, 2, 3).fold(0, (acc, x) => acc + x);"},
-    {"input": "NArray.of(1, 2, 3).push(4).push(5).toString();"},
-    {"input": "NArray.of(1, 2, 3).zip(NArray.of(\"a\", \"b\", \"c\")).toString();"}
+    {"input": "NArray.of(1, 2, 3).zip(NArray.of(\"a\", \"b\", \"c\"));"},
+    {"input": "// a class gradebook\nconst grades = NArray.of(\n    { name: \"Teresa\", course: \"math\", grade: 17 },\n    { name: \"Francis\", course: \"art\", grade: 12 },\n    { name: \"Clare\", course: \"math\", grade: 9 },\n    { name: \"Augustine\", course: \"art\", grade: 19 },\n    { name: \"Cecilia\", course: \"math\", grade: 14 }\n);\nconst average = rows => rows.fold(0, (total, row) => total + row.grade) / rows.size();\ngrades.groupBy(row => row.course)\n    .getEntries()\n    .map(entry => entry.left() + \": average \" + average(entry.right()).toFixed(1))\n    .join(\"\\n\");"},
+    {"input": "// who passed, best first\ngrades.filter(row => row.grade >= 10)\n    .sort((a, b) => b.grade - a.grade)\n    .map(row => row.name + \" \" + row.grade);"},
+    {"input": "// prod: every pair of the two arrays\nNArray.of(\"S\", \"M\", \"L\").prod(NArray.of(\"red\", \"blue\"));"}
 ]

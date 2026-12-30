@@ -1,8 +1,6 @@
 [
-    {"input": "Maybe.of(\"Type some nabla.js code\").orElse();"},
-    {"input": "Maybe.of(null).orElse(() =>\"Type some nabla.js code\");"},
-    {"input": "Maybe.of(undefined).orElse(() =>\"Type some nabla.js code\");"},
-    {"input": "Maybe.of(1).map(x => x + 1).map(x => x * x).orElse(() =>\"Type some nabla.js code\");"},
-    {"input": "Maybe.of({}).orElse(() =>\"Type some nabla.js code\");"},
-    {"input": "Maybe.of([]).orElse(() =>\"Type some nabla.js code\");"}
+    {"input": "Maybe.of(null).orElse(() => \"nothing here\");"},
+    {"input": "// 0, \"\" and false are values, only null and undefined are nothing\n[Maybe.of(0).isSome(), Maybe.of(\"\").isSome(), Maybe.of(undefined).isSome()];"},
+    {"input": "// any step may be missing, without a single if\nconst users = new HashMap()\n    .put(\"teresa\", { address: { city: \"Porto\" } })\n    .put(\"francis\", { address: {} })\n    .put(\"clare\", {});\nconst cityOf = name => users.get(name)\n    .map(user => user.address)\n    .map(address => address.city)\n    .map(city => city.toUpperCase())\n    .orElse(() => \"no city\");\n[\"teresa\", \"francis\", \"clare\", \"augustine\"].map(name => name + \": \" + cityOf(name)).join(\"\\n\");"},
+    {"input": "// flatMap chains steps that may themselves give nothing\nconst boss = new HashMap().put(\"augustine\", \"clare\").put(\"clare\", \"teresa\");\nMaybe.of(\"augustine\")\n    .flatMap(name => boss.get(name))\n    .flatMap(name => boss.get(name))\n    .orElse(() => \"no such boss\");"}
 ]
