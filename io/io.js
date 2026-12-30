@@ -16,9 +16,16 @@ import {
 import { NArray } from "../src/NArray/index.js";
 import { NMath } from "../src/NMath/index.js";
 import { Symbolic } from "../src/Symbolic/index.js";
+import { Utils } from "../src/Utils/index.js";
 import { parse as parseMarkdown, render as renderMarkdown } from "https://cdn.jsdelivr.net/npm/nabladown.js/dist/web/index.js";
 import DOM from "./DomBuilder.js";
-import { SOURCE, useState } from "./utils.js";
+import { debounce, SOURCE, useState } from "./utils.js";
+
+// hide and show keep the space of the plot in the page, so the layout does not jump.
+const visibility = canvas => ({
+    hide: () => { canvas.DOM.style.visibility = "hidden"; },
+    show: () => { canvas.DOM.style.visibility = "visible"; },
+});
 
 const IO = {};
 IO._cache = {};
@@ -549,6 +556,7 @@ IO.projectImages = function (samples, projections, options = {}) {
 
     return {
         canvas,
+        ...visibility(canvas),
         update,
         render: paint,
         toVisual: () => ({
@@ -567,19 +575,73 @@ IO.projectImages = function (samples, projections, options = {}) {
 // UI and visualization
 // ---------------------------------------------------------------------------
 
+// Children of a UI are controls ({type, value}) or anything to show as is: plots, status lines, canvases, DOM elements.
+const isControl = child => typeof child?.type === "string" && typeof child.value === "function";
+const toControl = child => isControl(child) ? child : { type: "canvas", value: () => child };
+const control = (type, options) => ({ type, value: () => options });
+
 /**
- * Wraps child visuals in a UI container.
- * @param {...object} children - Visual elements to place in the UI.
+ * Wraps child visuals in a UI container, one below the other.
+ * @param {...object} children - Controls, plots, status lines, canvases or DOM elements.
  * @returns {{toVisual: Function}} UI visual descriptor.
  */
 IO.UI = function (...children) {
     return {
         toVisual: () => ({
             type: "ui",
-            value: () => children,
+            value: () => children.map(toControl),
         }),
     };
 };
+
+/**
+ * Lays out children of {@link IO.UI} side by side.
+ * @param {...object} children - Controls, or visual elements.
+ * @returns {object} UI control.
+ */
+IO.row = (...children) => ({ type: "group", value: () => children.map(toControl) });
+
+/**
+ * Range input for {@link IO.UI}.
+ * @param {string} title - Label of the slider.
+ * @param {object} options - `min` (0), `max` (1), `step` (0.01), initial `value` and `onChange(number)`.
+ * @returns {object} UI control.
+ */
+IO.slider = (title, options = {}) => control("slider", { title, ...options });
+
+/**
+ * Drop-down list for {@link IO.UI}.
+ * @param {string} title - Label of the list.
+ * @param {string[]} choices - Options of the list.
+ * @param {object} options - Initial `value` and `onChange(string)`.
+ * @returns {object} UI control.
+ */
+IO.select = (title, choices, options = {}) => control("select", { title, options: choices, ...options });
+
+/**
+ * Two-state switch for {@link IO.UI}.
+ * @param {string} left - Label of the off state.
+ * @param {string} right - Label of the on state.
+ * @param {object} options - Initial `value`, accessible `title` and `onChange(boolean)`.
+ * @returns {object} UI control.
+ */
+IO.toggle = (left, right, options = {}) => control("toggle", { left, right, ...options });
+
+/**
+ * Button for {@link IO.UI}.
+ * @param {string} title - Label of the button.
+ * @param {Function} onClick - Called at each click.
+ * @returns {object} UI control.
+ */
+IO.button = (title, onClick) => control("button", { title, onClick });
+
+/**
+ * Delays calls to `fn` until they stop for `millis`, only the last one runs.
+ * @param {Function} fn - Function to call.
+ * @param {number} [millis=500] - Quiet time in milliseconds.
+ * @returns {Function} Debounced function.
+ */
+IO.debounce = debounce;
 
 /**
  * Creates a status line, to tell the user what a demo is doing.
@@ -719,6 +781,34 @@ IO.plotLineCloud = function (lines, options = {}) {
 IO.plotTriangleCloud = function (triangles, options = {}) {
     const { faces, dimensions } = normalizeTriangles(triangles);
     return plotTriangles(faces, dimensions, options);
+};
+
+
+/**
+ * Plots a triangle mesh with per-vertex colors twice, side by side: its vertices and its surface.
+ * @param {{points: number[][], faces: Array}} shape - Vertex coordinates and OBJ faces `{vertices: [i, j, k]}`.
+ * @param {object} options - `color`, one color per vertex.
+ * @returns {object} Mesh view with:
+ * - `update(shape, colors)`: replaces the mesh and its colors, and renders both plots.
+ * - `points`, `surface`: the point and triangle plots, to add layers to them.
+ * - `toVisual()`: visual descriptor, to use in a cell or in `IO.UI`.
+ */
+IO.plotMesh = function (shape, { color }) {
+    const trianglesOf = ({ points, faces }) => faces.map(({ vertices }) => vertices.map(i => points[i]));
+    const points = IO.plotPointCloud(shape.points, { color });
+    const surface = IO.plotTriangleCloud(trianglesOf(shape), { color: Utils.faceColors(shape.faces, color) });
+    return {
+        ...IO.row(points, surface), // inside IO.UI the view is a row
+        points,
+        surface,
+        update: (nextShape, colors) => {
+            points.update(nextShape.points, { color: colors });
+            surface.update(trianglesOf(nextShape), { color: Utils.faceColors(nextShape.faces, colors) });
+            points.render();
+            surface.render();
+        },
+        toVisual: () => ({ type: "ui", value: () => [IO.row(points, surface)] }),
+    };
 };
 
 
@@ -899,6 +989,7 @@ IO.raytrace = function (points, faces, options = {}) {
     return {
         update,
         canvas,
+        ...visibility(canvas),
         render,
         toVisual: () => ({
             type: "canvas",
@@ -1109,6 +1200,7 @@ IO.raster = function (points, faces, options = {}) {
     return {
         update,
         canvas,
+        ...visibility(canvas),
         render: paint,
         /**
          * Registers callbacks to drag points with the right mouse button; the left button still orbits the camera.
@@ -2312,6 +2404,7 @@ function plot2d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
          */
         setMarker: point => { marker = point ? Vec2(...point) : null; },
         canvas,
+        ...visibility(canvas),
         render: paint,
         toVisual: () => {
             return { type: "canvas", value: () => paint() };
@@ -2437,6 +2530,7 @@ function plot3d(points, { width = 500, height = 500, scene = {}, color = [1, 0, 
             return { update: layer.update };
         },
         canvas,
+        ...visibility(canvas),
         render: paint,
         toVisual: () => {
             return { type: "canvas", value: () => paint() };
@@ -2677,6 +2771,7 @@ function plotLines(lines, dimensions, options = {}) {
             return { update: layer.update };
         },
         canvas,
+        ...visibility(canvas),
         render: paint,
         toVisual: () => ({
             type: "canvas",
@@ -2914,6 +3009,7 @@ function plotTriangles(triangles, dimensions, options = {}) {
             return { update: layer.update };
         },
         canvas,
+        ...visibility(canvas),
         render: paint,
         toVisual: () => ({
             type: "canvas",
