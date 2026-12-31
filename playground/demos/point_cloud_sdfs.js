@@ -14,13 +14,14 @@ const MESHES = {
     "Tiger": "/assets/tiger.obj",
 };
 
-const createNetwork = () => NeuralNet
-    .builder()
-    .input(3)
-    //.positionalEncoding(2)
-    .layer(20)
-    .layer(20)
-    .layer(20)
+// name -> hidden layers of each architecture, the first one is the default
+const ARCHITECTURES = {
+    "3 layers of 20": builder => builder.layer(20).layer(20).layer(20),
+    "Positional encoding + 3 layers of 20": builder => builder.positionalEncoding(2).layer(20).layer(20).layer(20),
+    "Small: 2 layers of 8": builder => builder.layer(8).layer(8),
+};
+
+const createNetwork = name => ARCHITECTURES[name](NeuralNet.builder().input(3))
     .layer(1, NeuralNet.ACTIVATIONS.linear)
     .build();
 
@@ -39,16 +40,18 @@ const distanceToVertices = (point, vectors) => {
 
 const trainXs = NArray.range(10000).map(() => vec.random(3).map(value => 2 * value - 1));
 
-const image = IO.sdfViewSymGL(createNetwork(), {aabbClip: {min: [-1.2,-1.2,-1.2], max: [1.2,1.2,1.2]}});
+let mesh = "Bunny";
+let architecture = Object.keys(ARCHITECTURES)[0];
+const image = IO.sdfViewSymGL(createNetwork(architecture), {aabbClip: {min: [-1.2,-1.2,-1.2], max: [1.2,1.2,1.2]}});
 //const image = IO.sdfViewSym(nn);
 //const image = IO.sdfView(point => nn.eval(point))
 
-const train = async (name, id) => {
+const train = async (name, architecture, id) => {
     const {vertices} = await IO.loadMesh(MESHES[name]);
     if (id !== request) return;
     const normalizedVertices = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
     const trainYs = trainXs.map(point => distanceToVertices(point, normalizedVertices));
-    const nn = createNetwork();
+    const nn = createNetwork(architecture);
     const show = theta => {
         nn.setWeights(theta);
         image.setExpression(nn);
@@ -59,7 +62,7 @@ const train = async (name, id) => {
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 50,
         continuationFn: ({epoch, theta, loss}) => {
-            if (id !== request) throw new Error("Replaced by another mesh"); // stops the fit
+            if (id !== request) throw new Error("Replaced by another selection"); // stops the fit
             statusLine.busy(`Training on ${name}: epoch ${epoch + 1}/5000, loss ${loss.toFixed(4)}`);
             show(theta);
         },
@@ -68,32 +71,36 @@ const train = async (name, id) => {
     return nn;
 };
 
-let mesh = "Bunny";
 const statusLine = IO.status("", {width: "auto"});
-const trained = {}; // the finished fits
+const trained = {}; // the finished fits, one for each mesh and architecture
 let request = 0;
-const selectMesh = async name => {
+// Shows the network of the selected mesh and architecture, training it first if needed.
+const select = async () => {
     const id = ++request;
-    mesh = name;
+    const key = `${mesh}, ${architecture}`;
     try {
-        if (!trained[name]) {
-            await statusLine.busy(`Preparing ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            const result = await train(name, id);
+        if (!trained[key]) {
+            await statusLine.busy(`Preparing ${key}, the page freezes for a while...`);
+            if (id !== request) return; // something else was selected meanwhile
+            const result = await train(mesh, architecture, id);
             if (id !== request) return;
-            trained[name] = result;
+            trained[key] = result;
         }
-        image.setExpression(trained[name]);
-        statusLine.set(`${mesh}: trained`);
+        image.setExpression(trained[key]);
+        statusLine.set(`${key}: trained`);
     } catch (error) {
         if (id === request) statusLine.error(error);
     }
 };
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
+    IO.select("Network:", Object.keys(ARCHITECTURES), {
+        value: architecture,
+        onChange: name => { architecture = name; select(); },
+    }),
     statusLine,
     image,
 );
-setTimeout(() => selectMesh(mesh));
+setTimeout(select);
 ui;
