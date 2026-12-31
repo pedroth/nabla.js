@@ -1,6 +1,6 @@
 {
   "name": "nabla.js",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Reference implementation of mathematics and computer science algorithms & structures",
   "type": "module",
   "main": "src/index.js",
@@ -9,7 +9,7 @@
     "src/"
   ],
   "scripts": {
-    "pub": "npm version patch; npm publish",
+    "pub": "npm version patch; npm publish;  git push origin $(git describe --tags `git rev-list --tags --max-count=1`)",
     "test": "bun test"
   },
   "repository": {
