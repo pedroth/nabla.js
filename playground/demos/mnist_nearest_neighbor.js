@@ -1,6 +1,7 @@
-const {vec} = NMath;
+const {vec, mat} = NMath;
 const PIXEL_MODE = "Pixels (784D)";
 const PCA_MODE = "PCA (50D)";
+const RANDOM_MODE = "Random projection (50D)";
 const components = 50;
 
 let samples; // set by prepare
@@ -18,10 +19,17 @@ const pcaSpace = async progress => {
     const pca = PCA.new(samples, components);
     return data => vec(...pca.proj(data));
 };
+// 3. Gaussian random projection from 784 to 50 dimensions, it almost preserves the distances.
+const randomSpace = () => {
+    // scaled by 1 / sqrt(50) to preserve the lengths
+    const R = mat.random(components, samples[0].length, {distribution: "gaussian"}).scale(1 / Math.sqrt(components));
+    return data => R.prodVec(vec(...data)); // the drawing goes through the same matrix as the samples
+};
 
 const spaces = {
     [PIXEL_MODE]: {create: pixelSpace, progress: "Preparing pixel index..."},
     [PCA_MODE]: {create: pcaSpace, progress: "Preparing PCA index..."},
+    [RANDOM_MODE]: {create: randomSpace, progress: "Preparing random projection index..."},
 };
 
 // The index of a space: its map and the tree of the sample vectors, each vector knows its sample.
@@ -49,7 +57,7 @@ const loader = IO.lazy((name, progress) => createIndex(spaces[name], progress), 
     show: (nearest, name) => {
         if (!drawn) return "Ready. Draw or randomize a digit, then submit.";
         image.update(nearest(drawn));
-        return `Showing the nearest MNIST sample in ${name === PIXEL_MODE ? "pixel" : "PCA"} space.`;
+        return `Showing the nearest MNIST sample. Space: ${name}.`;
     },
 });
 loader.select(PIXEL_MODE);
