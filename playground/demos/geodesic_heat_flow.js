@@ -1,16 +1,4 @@
-const {vec} = NMath;
-const {normalizeVectors, rescale, heatColor} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {rescale, heatColor} = Utils;
 
 // The distance comes from the heat spread from the source during a time t, computed in one of two ways.
 // The graph weights are ~1, so for the implicit step t is measured in graph hops (t ~ h^2, h a few hops),
@@ -36,14 +24,11 @@ let method = IMPLICIT;
 let sourceRatio = 0; // position of the heat source in the vertex list, from 0 to 1, valid for every mesh
 let time = 25;
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes, each one keeps the methods already prepared for it
 
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
-    const points = pts.map(point => point.toArray());
+    const {vectors: pts, points, faces} = await IO.loadShape(name);
     console.log(`${name} loaded: ${points.length} vertices, ${faces.length} faces`);
-    return {pts, points, faces, heats: {}};
+    return {name, pts, points, faces, heats: {}};
 };
 
 const prepare = (shape, name) => {
@@ -54,7 +39,6 @@ const prepare = (shape, name) => {
 
 // Geodesic distance on the selected mesh with the selected method, its time is reported in the status line and in the console.
 const geodesicColors = () => {
-    const shape = shapes[mesh];
     const source = Math.round(sourceRatio * (shape.points.length - 1));
     const start = performance.now();
     const distances = shape.heats[method].distance(source, {time});
@@ -64,14 +48,13 @@ const geodesicColors = () => {
     return toColors(distances);
 };
 
-shapes[mesh] = await loadShape(mesh);
-prepare(shapes[mesh], method);
+let shape = await loadShape(mesh); // the mesh in the plot
+prepare(shape, method);
 const initialColors = geodesicColors();
-const view = IO.plotMesh(shapes[mesh], {color: initialColors});
+const view = IO.plotMesh(shape, {color: initialColors});
 
 const updateGeodesic = () => {
-    const shape = shapes[mesh];
-    if (!shape?.heats[method]) return; // still being prepared, the current values are used when it ends
+    if (shape.name !== mesh || !shape.heats[method]) return; // still being prepared, the current values are used when it ends
     try {
         const colors = geodesicColors();
         view.update(shape, colors);
@@ -80,29 +63,29 @@ const updateGeodesic = () => {
     }
 };
 
-// A mesh is loaded, and a method prepared for it, the first time they are selected.
-let request = 0;
-const select = async () => {
-    const id = ++request;
-    try {
-        if (!shapes[mesh]) {
-            await statusLine.busy(`Loading ${mesh}...`);
-            shapes[mesh] ??= await loadShape(mesh);
-        }
-        if (id !== request) return; // something else was selected meanwhile
-        if (!shapes[mesh].heats[method]) {
-            await statusLine.busy(methods[method].setup);
-            if (id !== request) return;
-            prepare(shapes[mesh], method);
-        }
-        updateGeodesic();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
+// A mesh is loaded, and a method prepared on it, the first time they are selected.
+const meshes = {};
+const prepared = IO.lazy(async ([name, method], progress) => {
+    const shape = await (meshes[name] ??= loadShape(name));
+    if (!shape.heats[method]) {
+        await progress(methods[method].setup);
+        prepare(shape, method);
     }
-};
+    return shape;
+}, {
+    status: statusLine,
+    message: ([name]) => `Loading ${name}...`,
+    show: next => {
+        shape = next;
+        updateGeodesic();
+    },
+});
+meshes[mesh] = shape;
+prepared.set([mesh, method], shape);
+const select = () => prepared.select([mesh, method]);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
     IO.select("Heat method:", Object.keys(methods), {
         value: method,
         onChange: name => { method = name; select(); },

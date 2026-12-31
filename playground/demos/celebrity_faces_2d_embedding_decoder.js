@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {distance, mean} = Utils;
 const PCA_MODE = "PCA (2D)";
 const MDS_MODE = "PCA (50D) -> metric MDS (2D)";
@@ -124,26 +124,18 @@ const autoencoderEmbedding = async (pca, coordinates) => {
         .layer(hiddenDimensions)
         .layer(dimensions, linear)
         .build();
-    const {theta} = await fitDataAsync(data, data, autoencoder.model, {
+    await IO.train(data, data, autoencoder, {
+        label: "Training autoencoder",
+        progress: text => setProgress(AUTOENCODER_MODE, text),
         epochs,
         batch: batchSize,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.003}),
         continuationEvery: 4, // short steps, the page must answer to the clicks while it trains
-        continuationFn: ({epoch, loss}) => {
-            // not awaited, it would slow down the training
-            setProgress(AUTOENCODER_MODE, `Training autoencoder: ${epoch + 1}/${epochs} (mini-batch loss ${loss.toFixed(3)})`);
-        },
     });
-    if (Object.values(theta).some(value => !Number.isFinite(value))) throw new Error("Training produced non-finite weights");
 
-    // The encoder is the first two layers of the autoencoder and the decoder the last two, they share its weights.
-    const encoder = NeuralNet.builder().input(dimensions).layer(hiddenDimensions).layer(latentDimensions, linear).build();
-    encoder.setWeights(theta);
-    const decoder = NeuralNet.builder().input(latentDimensions).layer(hiddenDimensions).layer(dimensions, linear).build();
-    decoder.setWeights(Object.fromEntries(Object.keys(decoder.weightsMap).map(key => [
-        key,
-        theta[key.replace(/^([Wb])(\d+)_/, (_, prefix, layer) => `${prefix}${Number(layer) + 2}_`)],
-    ])));
+    // The encoder is the first two layers of the autoencoder and the decoder the last two, with their weights.
+    const encoder = autoencoder.slice(0, 2);
+    const decoder = autoencoder.slice(2);
 
     const points = data.map(point => Array.from(encoder.eval(point)));
     return {

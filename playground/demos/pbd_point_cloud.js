@@ -1,5 +1,5 @@
 const {vec} = NMath;
-const {normalizeVectors, distance} = Utils;
+const {distance} = Utils;
 
 // ---- Parameters ----
 const SUBSAMPLE = 5;          // keep every 5th mesh vertex as a surface point
@@ -13,18 +13,6 @@ const SPRING_STIFFNESS = 2000; // hook law of the dragged vertex (right mouse bu
 const SPRING_DAMPING = 40;
 const START_HEIGHT = 3;
 const DT = 1 / 60;
-
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
 
 // ---- 4. PBD: external forces + edge length constraints (rest lengths = initial graph edge lengths) + collisions ----
 // The forces are defined here, not in PBD: gravity for every vertex, plus a hook law
@@ -45,12 +33,11 @@ const collisionResponse = (id, [x, y, z]) => (z < 0 ? [x, y, 0] : null);
 const build = async name => {
     const start = performance.now();
     // ---- 1. Load the mesh and normalize it to [-1, 1]^3 (z is up) ----
-    const {vertices: rawVertices} = await IO.loadMesh(MESHES[name]);
-    const normalized = normalizeVectors(rawVertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: normalized} = await IO.loadShape(name);
     const surface = normalized.filter((_, i) => i % SUBSAMPLE === 0);
 
     // ---- 2. K-means: interior points (centers of the surface clusters) ----
-    const k = Math.min(surface.length, Math.ceil(CLUSTER_RATIO * rawVertices.length));
+    const k = Math.min(surface.length, Math.ceil(CLUSTER_RATIO * normalized.length));
     const kmeans = Kmeans.new(surface, k);
     kmeans.fit();
     const assignments = surface.map(point => kmeans.predictIndex(point));
@@ -82,9 +69,7 @@ const build = async name => {
 };
 
 let meshName = "Bunny";
-const simulations = {}; // the prepared meshes
-simulations[meshName] = await build(meshName);
-let sim = simulations[meshName]; // the one in the plot
+let sim = await build(meshName); // the one in the plot
 
 // ---- 5. Visualization ----
 // The plot fits its camera to the bounding box of everything it shows, so a static floor grid and
@@ -190,30 +175,23 @@ const restart = async () => {
 };
 
 // A mesh is prepared the first time it is selected, the simulation then starts again from the top.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    meshName = name;
-    pause();
-    try {
-        if (!simulations[name]) {
-            await statusLine.busy(`Preparing ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            simulations[name] = await build(name);
-        }
-        if (id !== request) return;
-        sim = simulations[name];
-        await restart();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+const simulations = IO.lazy(build, {
+    status: statusLine,
+    message: name => `Preparing ${name}, the page freezes for a while...`,
+    hide: pause,
+    show: next => {
+        pause();
+        sim = next;
+        restart();
+    },
+});
+simulations.set(meshName, sim);
 
 updateStatus();
 play();
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: meshName, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: meshName, onChange: name => { meshName = name; simulations.select(name); }}),
     plot,
     statusLine,
     IO.row(

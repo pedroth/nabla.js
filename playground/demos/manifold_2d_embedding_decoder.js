@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
 const {normalizeVectors, clamp, distance, mean} = Utils;
 const PCA_MODE = "PCA (2D)";
@@ -16,16 +16,6 @@ const statusLine = IO.status("", {width: 2 * SIZE});
 
 // 1. Datasets: points in R^3 scaled to [-1, 1]^3, a color for each point, and how the 3D plot looks at them.
 const ROLL = "Swiss roll with a hole";
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
 const MESH_POINTS = 600; // number of vertices of a mesh that are kept, the graph needs n^2 memory and time
 
 // The value of a swiss roll point, that gives its color, is its position along the roll.
@@ -35,7 +25,7 @@ const swissRoll = () => {
 };
 // A random subset of the vertices of a mesh, turned so that z is up, the value of a point is its height.
 const meshPoints = async name => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
+    const {vertices} = await IO.loadMesh(IO.MESHES[name]);
     const points = vertices
         .map(vertex => ({vertex, key: Math.random()}))
         .sort((a, b) => a.key - b.key)
@@ -219,26 +209,19 @@ const autoencoderEmbedding = async id => {
         .layer(hiddenDimensions)
         .layer(3, linear)
         .build();
-    const {theta} = await fitDataAsync(data.points, data.points, autoencoder.model, {
+    await IO.train(data.points, data.points, autoencoder, {
+        label: "Training autoencoder",
+        progress: text => report(AUTOENCODER_MODE, text),
+        check: () => checkRun(id), // stops the training when the dataset changes
         epochs,
         batch: 25,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 10, // short steps, the page must answer to the clicks while it trains
-        continuationFn: ({epoch, loss}) => {
-            checkRun(id); // stops the training when the dataset changes
-            report(AUTOENCODER_MODE, `Training autoencoder: ${epoch + 1}/${epochs} (mini-batch loss ${loss.toFixed(4)})`);
-        },
     });
-    if (Object.values(theta).some(value => !Number.isFinite(value))) throw new Error("Training produced non-finite weights");
 
-    // The encoder is the first three layers of the autoencoder and the decoder the last three, they share its weights.
-    const encoder = NeuralNet.builder().input(3).layer(hiddenDimensions).layer(hiddenDimensions).layer(latentDimensions, linear).build();
-    encoder.setWeights(theta);
-    const decoder = NeuralNet.builder().input(latentDimensions).layer(hiddenDimensions).layer(hiddenDimensions).layer(3, linear).build();
-    decoder.setWeights(Object.fromEntries(Object.keys(decoder.weightsMap).map(key => [
-        key,
-        theta[key.replace(/^([Wb])(\d+)_/, (_, prefix, layer) => `${prefix}${Number(layer) + 3}_`)],
-    ])));
+    // The encoder is the first three layers of the autoencoder and the decoder the last three, with their weights.
+    const encoder = autoencoder.slice(0, 3);
+    const decoder = autoencoder.slice(3);
 
     const points = data.points.map(point => Array.from(encoder.eval(point)));
     return withSurface({points, decode: point => Array.from(decoder.eval(point)), picked: mean(points)});
@@ -290,7 +273,7 @@ setDataset(ROLL);
 
 const ui = IO.UI(
     IO.row(embeddingPlot, shapePlot),
-    IO.select("Dataset:", [ROLL, ...Object.keys(MESHES)], {value: ROLL, onChange: setDataset}),
+    IO.select("Dataset:", [ROLL, ...Object.keys(IO.MESHES)], {value: ROLL, onChange: setDataset}),
     IO.select("Embedding:", [PCA_MODE, MDS_MODE, AUTOENCODER_MODE], {
         value: mode,
         onChange: value => { mode = value; show(); },

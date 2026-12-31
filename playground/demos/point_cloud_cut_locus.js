@@ -1,16 +1,3 @@
-const {vec} = NMath;
-const {normalizeVectors} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
 
 // The distance comes from an implicit Euler heat step of time t, the graph weights are ~1, so t is measured in graph hops (t ~ h^2 with h a few hops)
 
@@ -139,12 +126,9 @@ let mesh = "Bunny";
 let sourceRatio = 0; // position of the heat source in the vertex list, from 0 to 1, valid for every mesh
 let time = 25;
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes and their neighbor graphs
 
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
-    const points = pts.map(point => point.toArray());
+    const {vectors: pts, points, faces} = await IO.loadShape(name);
     const start = performance.now();
     const heat = HeatMethod.new(pts, {method: "implicit"});
     const neighborIdx = heat.neighbors;
@@ -164,14 +148,13 @@ const compute = shape => {
     return {colors: cutLocusColors(trace.candidates, source), paths: pathLines(trace.segments, shape.points)};
 };
 
-shapes[mesh] = await loadShape(mesh);
-const initial = compute(shapes[mesh]);
-const view = IO.plotMesh(shapes[mesh], {color: initial.colors});
+let shape = await loadShape(mesh); // the mesh in the plots
+const initial = compute(shape);
+const view = IO.plotMesh(shape, {color: initial.colors});
 const pathPlot = IO.plotLineCloud(initial.paths.lines, {color: initial.paths.colors});
 
 const updateGeodesic = () => {
-    const shape = shapes[mesh];
-    if (!shape) return; // still loading, the current values are used when it ends
+    if (shape.name !== mesh) return; // still loading, the current values are used when it ends
     try {
         const {colors, paths} = compute(shape);
         view.update(shape, colors);
@@ -183,23 +166,18 @@ const updateGeodesic = () => {
 };
 
 // A mesh is loaded the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name}...`);
-            shapes[name] ??= await loadShape(name);
-        }
-        if (id === request) updateGeodesic();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: name => `Loading ${name}...`,
+    show: next => {
+        shape = next;
+        updateGeodesic();
+    },
+});
+shapes.set(mesh, shape);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; shapes.select(name); }}),
     statusLine,
     IO.row(view.points, view.surface, pathPlot),
     IO.slider("Time t:", {

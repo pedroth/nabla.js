@@ -72,17 +72,6 @@ const rotationDemo = async () => {
         return sum;
     };
 
-    // name -> file of each mesh, smallest first
-    const MESHES = {
-        "Pretzel": "/assets/pretzel.obj",
-        "Double torus": "/assets/2torus.obj",
-        "Bunny": "/assets/bunny.obj",
-        "Spot": "/assets/spot.obj",
-        "Rocker": "/assets/rocker.obj",
-        "Bob": "/assets/bob.obj",
-        "Pelvis": "/assets/pelvis.obj",
-        "Tiger": "/assets/tiger.obj",
-    };
     const statusLine = IO.status("Loading Spot...", {width: "auto"});
     const formula = IO.markdown();
 
@@ -91,7 +80,7 @@ const rotationDemo = async () => {
         return xs.map((x, i) => [x, ys[i], zs[i]]);
     };
     const load = async name => {
-        const {vertices} = await IO.loadMesh(MESHES[name]);
+        const {vertices} = await IO.loadMesh(IO.MESHES[name]);
         // The points are the columns of P, shape [3, N], so exp(R t).prod(P) is p' = exp(R t) p for every point p.
         // (As rows, shape [N, 3], P.prod(M) would be the row vector p times M, that is M^T p, the rotation by -t.)
         // The mesh is y up and the camera z up: a point [x, y, z] becomes [z, x, y].
@@ -162,26 +151,20 @@ const rotationDemo = async () => {
     const report = () => statusLine.set(`${shape.name}: ${shape.N} points. The white lines are u and v, drag to orbit the camera.`);
     report();
 
-    let request = 0;
-    const selectMesh = async name => {
-        const id = ++request;
-        mesh = name;
-        try {
-            await statusLine.busy(`Loading ${name}...`);
-            const next = await load(name);
-            if (id !== request) return; // another mesh was selected meanwhile
+    const shapes = IO.lazy(load, {
+        status: statusLine,
+        message: name => `Loading ${name}...`,
+        show: next => {
             shape = next;
             cube.update(cornersOf(shape), {color: [0, 0, 0]});
             drawAxes();
             render();
             report();
-        } catch (error) {
-            if (id === request) statusLine.error(error);
-        }
-    };
+        },
+    });
 
     return IO.UI(
-        IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+        IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: shapes.select}),
         plot,
         formula,
         IO.slider("t:", {

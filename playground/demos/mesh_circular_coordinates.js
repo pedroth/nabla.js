@@ -1,14 +1,5 @@
-const {vec} = NMath;
-const {normalizeVectors, clamp, faceColors} = Utils;
-// name -> file of each mesh, closed surfaces with holes: a sphere-like surface has no circular coordinates
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {clamp, faceColors} = Utils;
+const {Bunny, Spot, ...MESHES} = IO.MESHES; // these two have no holes
 const MAX_FORMS = 6; // two forms per hole, at most 3 holes in these meshes
 
 // DEC on the mesh: the harmonic 1-forms are the eigenvectors of the 1-form Laplacian d0 delta1 + delta2 d1 with eigenvalue 0.
@@ -16,8 +7,7 @@ const MAX_FORMS = 6; // two forms per hole, at most 3 holes in these meshes
 // the eigen solver returns an arbitrary basis of the harmonic forms, in which every form is a mix of all the holes
 // the basis is rotated so that each form lives around one hole: the forms come ordered along the axis that joins the holes, two per hole
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const points = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true}).map(point => point.toArray());
+    const {points, faces} = await IO.loadShape(name);
     const start = performance.now();
     const mesh = Mesh.new(points, faces);
     console.log(`${name}: ${points.length} vertices, ${faces.length} faces, Euler characteristic ${mesh.eulerCharacteristic()}`);
@@ -51,9 +41,7 @@ let formNumber = 0; // wraps around when the mesh has fewer forms
 let mix = 0;
 let meshName = "Bob";
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes and their forms
-shapes[meshName] = await loadShape(meshName);
-let shape = shapes[meshName]; // the mesh in the plots
+let shape = await loadShape(meshName); // the mesh in the plots
 
 const formIndex = () => formNumber % Math.max(1, shape.forms.length);
 const currentForm = () => {
@@ -98,26 +86,18 @@ const updateColors = () => {
 };
 
 // A mesh is loaded, and its forms computed, the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    meshName = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name} and computing its harmonic 1-forms, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            shapes[name] = await loadShape(name);
-        }
-        if (id !== request) return;
-        shape = shapes[name];
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: name => `Loading ${name} and computing its harmonic 1-forms, the page freezes for a while...`,
+    show: next => {
+        shape = next;
         updateColors();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+    },
+});
+shapes.set(meshName, shape);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: meshName, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(MESHES), {value: meshName, onChange: name => { meshName = name; shapes.select(name); }}),
     statusLine,
     IO.row(pointPlot, rasterPlot),
     IO.slider("Localized harmonic 1-form (two per hole):", {

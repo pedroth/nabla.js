@@ -1,18 +1,5 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
-const {normalizeVectors} = Utils;
-
-// name -> file of each mesh, smallest first
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
 
 // name -> hidden layers of each architecture, the first one is the default
 const ARCHITECTURES = {
@@ -46,55 +33,39 @@ const image = IO.sdfViewSymGL(createNetwork(architecture), {aabbClip: {min: [-1.
 //const image = IO.sdfViewSym(nn);
 //const image = IO.sdfView(point => nn.eval(point))
 
-const train = async (name, architecture, id) => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
-    if (id !== request) return;
-    const normalizedVertices = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+const train = async ([name, architecture], progress, check) => {
+    const {vectors: normalizedVertices} = await IO.loadShape(name);
+    check();
     const trainYs = trainXs.map(point => distanceToVertices(point, normalizedVertices));
     const nn = createNetwork(architecture);
-    const show = theta => {
-        nn.setWeights(theta);
-        image.setExpression(nn);
-    };
-    const {theta} = await fitDataAsync(trainXs, trainYs, nn.model, {
+    await IO.train(trainXs, trainYs, nn, {
+        label: `Training on ${name}`,
+        progress,
+        check, // stops the fit
+        onStep: () => image.setExpression(nn),
         epochs: 5000,
         batch: 50,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 50,
-        continuationFn: ({epoch, theta, loss}) => {
-            if (id !== request) throw new Error("Replaced by another selection"); // stops the fit
-            statusLine.busy(`Training on ${name}: epoch ${epoch + 1}/5000, loss ${loss.toFixed(4)}`);
-            show(theta);
-        },
     });
-    nn.setWeights(theta);
     return nn;
 };
 
 const statusLine = IO.status("", {width: "auto"});
-const trained = {}; // the finished fits, one for each mesh and architecture
-let request = 0;
 // Shows the network of the selected mesh and architecture, training it first if needed.
-const select = async () => {
-    const id = ++request;
-    const key = `${mesh}, ${architecture}`;
-    try {
-        if (!trained[key]) {
-            await statusLine.busy(`Preparing ${key}, the page freezes for a while...`);
-            if (id !== request) return; // something else was selected meanwhile
-            const result = await train(mesh, architecture, id);
-            if (id !== request) return;
-            trained[key] = result;
-        }
-        image.setExpression(trained[key]);
-        statusLine.set(`${key}: trained`);
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+const networks = IO.lazy(train, {
+    status: statusLine,
+    cancel: true,
+    message: key => `Preparing ${key.join(", ")}, the page freezes for a while...`,
+    show: (nn, key) => {
+        image.setExpression(nn);
+        return `${key.join(", ")}: trained`;
+    },
+});
+const select = () => networks.select([mesh, architecture]);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
     IO.select("Network:", Object.keys(ARCHITECTURES), {
         value: architecture,
         onChange: name => { architecture = name; select(); },

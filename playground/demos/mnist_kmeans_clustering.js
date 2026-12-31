@@ -1,5 +1,5 @@
 const {vec} = NMath;
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {distance} = Utils;
 const K = 10; // number of clusters
 const SIDE = 28;
@@ -82,28 +82,21 @@ const autoencoderPoints = async (samples, busy) => {
     await busy("Preparing the autoencoder...");
     const {linear} = NeuralNet.ACTIVATIONS;
     const autoencoder = NeuralNet.builder().input(PCA_DIMENSIONS).layer(latentDimensions).layer(PCA_DIMENSIONS, linear).build();
-    const {theta} = await fitDataAsync(coordinates, coordinates, autoencoder.model, {
+    await IO.train(coordinates, coordinates, autoencoder, {
+        label: "Training the autoencoder",
+        progress: busy,
         epochs,
         batch: 100,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 10,
-        continuationFn: ({epoch, loss}) => {
-            busy(`Training the autoencoder: ${epoch + 1}/${epochs} (mini-batch loss ${loss.toFixed(2)})`);
-        },
     });
 
     // the encoder is the first layer of the autoencoder, the decoder is the second one
-    const encoder = NeuralNet.builder().input(PCA_DIMENSIONS).layer(latentDimensions).build();
-    encoder.setWeights(theta);
-    const decoder = NeuralNet.builder().input(latentDimensions).layer(PCA_DIMENSIONS, linear).build();
-    decoder.setWeights(Object.fromEntries(Object.keys(decoder.weightsMap)
-        .map(key => [key, theta[key.replace(/^W0_/, "W1_").replace(/^b0_/, "b1_")]])));
+    const encoder = autoencoder.slice(0, 1);
+    const decoder = autoencoder.slice(1);
     return {
         points: coordinates.map(point => encoder.eval(point)),
-        decode: center => {
-            const input = Object.fromEntries(center.map((value, i) => [`x_${i}`, value]));
-            return new Float32Array(pca.gen(decoder.compiledNN({...input, ...decoder.weightsMap})).toArray());
-        },
+        decode: center => new Float32Array(pca.gen(decoder.eval(center)).toArray()),
     };
 };
 
@@ -139,45 +132,28 @@ const blank = Array.from({length: K}, () => new Float32Array(PIXELS));
 const statusLine = IO.status();
 const images = IO.paintMNIST(blank, 5);
 
-// Shows the state of the selected method: its error, its progress or its clusters.
-const show = () => {
-    const {error, progress, result} = methods[mode];
-    images.update(result?.images ?? blank);
-    if (error) return statusLine.error(error);
-    if (progress) return statusLine.busy(progress);
-    statusLine.set(`${methods[mode].space.decode ? "Decoded cluster centers" : "Mean digit of each cluster"}. Cluster sizes: ${result.sizes.join(", ")}`);
-};
-
 // Each method keeps its points and its clusters, so it only computes them the first time it is selected.
 // A method goes on when another one is selected, but only the selected one is shown.
-const run = async name => {
+const clusterings = IO.lazy(async (name, busy) => {
     const method = methods[name];
-    if (method.progress) return; // already running
-    const busy = text => {
-        method.progress = text;
-        return name === mode ? statusLine.busy(text) : new Promise(resolve => setTimeout(resolve));
-    };
-    method.error = undefined;
-    try {
-        await busy("Loading MNIST...");
-        const samples = await IO.loadMNIST();
-        if (samples.length <= 50) throw new Error("At least 51 MNIST images are required");
-        method.space ??= await method.createPoints(samples, busy);
-        await busy("Clustering...");
-        method.result = cluster(samples, method.space, method.iterations);
-    } catch (error) {
-        method.error = error; // selecting it again, or the button, tries again
-    }
-    method.progress = undefined;
-    if (name === mode) show();
-};
-
+    const samples = await IO.loadMNIST();
+    if (samples.length <= 50) throw new Error("At least 51 MNIST images are required");
+    method.space ??= await method.createPoints(samples, busy);
+    await busy("Clustering...");
+    return cluster(samples, method.space, method.iterations);
+}, {
+    status: statusLine,
+    message: () => "Loading MNIST...",
+    hide: () => images.update(blank),
+    show: (result, name) => {
+        images.update(result.images);
+        const what = methods[name].space.decode ? "Decoded cluster centers" : "Mean digit of each cluster";
+        return `${what}. Cluster sizes: ${result.sizes.join(", ")}`;
+    },
+});
 const select = name => {
     mode = name;
-    if (methods[name].result) return show();
-    images.update(blank);
-    if (methods[name].progress) return show();
-    run(name);
+    clusterings.select(name);
 };
 select(mode);
 
@@ -186,6 +162,6 @@ const ui = IO.UI(
     statusLine,
     images,
     // k-means starts at random digits, so each run can end at different clusters
-    IO.button("Cluster again", () => run(mode)),
+    IO.button("Cluster again", () => clusterings.reload(mode)),
 );
 ui;

@@ -1,16 +1,5 @@
 const {vec} = NMath;
-const {normalizeVectors, rescale, distance} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    Pretzel: '/assets/pretzel.obj',
-    'Double torus': '/assets/2torus.obj',
-    Bunny: '/assets/bunny.obj',
-    Spot: '/assets/spot.obj',
-    Rocker: '/assets/rocker.obj',
-    Bob: '/assets/bob.obj',
-    Pelvis: '/assets/pelvis.obj',
-    Tiger: '/assets/tiger.obj',
-};
+const {rescale, distance} = Utils;
 
 // linear interpolation in rgb between blue (min) and red (max)
 const blue = [0, 0, 1];
@@ -19,12 +8,9 @@ const toColors = values => rescale(values).map(x => blue.map((b, k) => (1 - x) *
 
 let mesh = 'Bunny';
 const statusLine = IO.status('', {width: 1000});
-const shapes = {}; // the loaded meshes and their graph Laplacians
 
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
-    const points = pts.map(point => point.toArray());
+    const {vectors: pts, points, faces} = await IO.loadShape(name);
     const start = performance.now();
     const graph = Graph.knn(pts, 4, distance);
     const weight = (i, j) => Math.exp(-i.vertex.sub(j.vertex).squareLength() / 0.05);
@@ -53,13 +39,11 @@ const sample = shape => {
     return toColors(solution);
 };
 
-shapes[mesh] = await loadShape(mesh);
-const initialColors = sample(shapes[mesh]);
-const view = IO.plotMesh(shapes[mesh], {color: initialColors});
+let shape = await loadShape(mesh); // the mesh in the plots
+const view = IO.plotMesh(shape, {color: sample(shape)});
 
 const updatePoisson = () => {
-    const shape = shapes[mesh];
-    if (!shape) return; // still loading
+    if (shape.name !== mesh) return; // still loading
     try {
         const colors = sample(shape);
         view.update(shape, colors);
@@ -69,23 +53,18 @@ const updatePoisson = () => {
 };
 
 // A mesh is loaded the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name}...`);
-            shapes[name] ??= await loadShape(name);
-        }
-        if (id === request) updatePoisson();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: name => `Loading ${name}...`,
+    show: next => {
+        shape = next;
+        updatePoisson();
+    },
+});
+shapes.set(mesh, shape);
 
 const ui = IO.UI(
-    IO.select('Mesh:', Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select('Mesh:', Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; shapes.select(name); }}),
     statusLine,
     view,
     IO.button('Random I, J', updatePoisson),

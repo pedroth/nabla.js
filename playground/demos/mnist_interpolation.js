@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {clamp} = Utils;
 const KERNEL_MODE = "Kernel ridge regression";
 const NEURAL_MODE = "Neural network";
@@ -42,29 +42,29 @@ const nn = NeuralNet.builder()
     .layer(25)
     .layer(1, NeuralNet.ACTIVATIONS.sigmoid)
     .build();
+const evaluate = () => Float32Array.from(coordinates, point => nn.eval(point));
 const generateWith = weights => {
     nn.setWeights(weights);
-    return Float32Array.from(coordinates, point => nn.eval(point));
+    return evaluate();
 };
 const trainedWeights = new Map(); // example -> weights, so each example is trained only once
 const trainExample = async (example, checkCurrent) => {
     if (trainedWeights.has(example)) return trainedWeights.get(example);
-    const epochs = 1000;
     await statusLine.busy(`Preparing the network of example ${example}...`);
     checkCurrent();
-    const {theta} = await fitDataAsync(coordinates, Array.from(samples[example - 1]), nn.model, {
-        epochs,
+    const theta = await IO.train(coordinates, Array.from(samples[example - 1]), nn, {
+        label: `Training on example ${example}`,
+        progress: statusLine.busy,
+        check: checkCurrent,
+        onStep: () => {
+            middle = evaluate();
+            paint();
+        },
+        epochs: 1000,
         batch: 20,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 25,
-        continuationFn: ({epoch, loss, theta}) => {
-            checkCurrent();
-            middle = generateWith(theta);
-            paint();
-            statusLine.busy(`Training on example ${example}: ${epoch + 1}/${epochs} (loss ${loss.toFixed(4)})`);
-        },
     });
-    checkCurrent();
     trainedWeights.set(example, theta);
     return theta;
 };
@@ -85,27 +85,17 @@ const showInterpolation = () => {
 };
 
 // Only the last run counts: a change in the UI makes checkCurrent throw in the previous one, which stops its training.
-let currentRun = 0;
-// waits for the slider to stop
-const computeSoon = IO.debounce(async (run, checkCurrent) => {
-    try {
-        const result = await methods[mode](checkCurrent);
-        checkCurrent();
-        interpolate = result;
-        showInterpolation();
-        statusLine.set(`Example ${exampleA} (left), interpolation (middle), example ${exampleB} (right)`);
-    } catch (error) {
-        if (run === currentRun) statusLine.error(error);
-    }
-}, 150);
+const recompute = IO.latest(async checkCurrent => {
+    const result = await methods[mode](checkCurrent);
+    checkCurrent();
+    interpolate = result;
+    showInterpolation();
+    return `Example ${exampleA} (left), interpolation (middle), example ${exampleB} (right)`;
+}, {status: statusLine});
 const compute = () => {
-    const run = ++currentRun;
-    const checkCurrent = () => {
-        if (run !== currentRun) throw new Error("Replaced by a newer run");
-    };
     interpolate = undefined;
     paint(); // the originals change right away, the interpolation when there is a new one
-    computeSoon(run, checkCurrent);
+    recompute();
 };
 compute();
 

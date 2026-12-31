@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
 const {boundingBox, randomInBox, fieldArrows} = Utils;
 // Fewer turns make the spiral easy to learn with a small network.
@@ -81,19 +81,14 @@ const ui = IO.UI(
 );
 
 // Train on random path positions and their known vector velocities using squared error.
-const {theta} = await fitDataAsync(
-    samples.map(sample => sample.input),
-    samples.map(sample => sample.velocity),
-    field.model,
-    {
-        epochs: 5000,
-        batch: 32,
-        optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
-        continuationEvery: 250,
-        continuationFn: ({epoch, loss}) => console.log(`Epoch ${epoch + 1}, loss ${loss.toFixed(4)}`),
-    },
-);
-field.setWeights(theta);
+await IO.train(samples.map(sample => sample.input), samples.map(sample => sample.velocity), field, {
+    epochs: 5000,
+    batch: 32,
+    optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
+    continuationEvery: 250,
+    progress: console.log,
+    describe: ({epoch, loss}) => `Epoch ${epoch + 1}, loss ${loss.toFixed(4)}`,
+});
 
 // Precompute the trajectory so the time slider can move both ways.
 generateTrajectory();

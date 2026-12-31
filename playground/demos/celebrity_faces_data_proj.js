@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {distance} = Utils;
 const PCA_MODE = "PCA (3D)";
 const MDS_MODE = "PCA (50D) -> metric MDS (3D)";
@@ -6,7 +6,7 @@ const AUTOENCODER_MODE = "PCA (50D) -> autoencoder (3D)";
 const dimensions = 50;
 const latentDimensions = 3;
 
-let samples, pca, coordinates; // set by initialize
+let samples, pca, coordinates; // set by prepare
 
 // 1. PCA: the first 3 of the 50 components.
 const pcaProjection = () => coordinates.map(point => point.slice(0, latentDimensions));
@@ -41,79 +41,58 @@ const autoencoderProjection = async setProgress => {
         .layer(hiddenDimensions)
         .layer(dimensions, linear)
         .build();
-    const {theta} = await fitDataAsync(coordinates, coordinates, autoencoder.model, {
+    await IO.train(coordinates, coordinates, autoencoder, {
+        label: "Training autoencoder",
+        progress: setProgress,
         epochs,
         batch: 100,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.003}),
         continuationEvery: 4, // short steps, the page must answer to the clicks while it trains
-        continuationFn: ({epoch, loss}) => setProgress(`Training autoencoder: ${epoch + 1}/${epochs} (mini-batch loss ${loss.toFixed(3)})`),
     });
-    if (Object.values(theta).some(value => !Number.isFinite(value))) throw new Error("Training produced non-finite weights");
 
-    // The encoder is the first two layers of the autoencoder, so it shares their weights.
-    const encoder = NeuralNet.builder().input(dimensions).layer(hiddenDimensions).layer(latentDimensions, linear).build();
-    encoder.setWeights(theta);
+    // The encoder is the first two layers of the autoencoder, with their weights.
+    const encoder = autoencoder.slice(0, 2);
     return coordinates.map(point => Array.from(encoder.eval(point)));
 };
 
 const projections = {
-    [PCA_MODE]: {compute: pcaProjection, progress: "Projecting..."},
-    [MDS_MODE]: {compute: mdsProjection, progress: "Computing metric MDS (the page freezes for a moment)..."},
-    [AUTOENCODER_MODE]: {compute: autoencoderProjection, progress: "Preparing autoencoder..."},
+    [PCA_MODE]: {compute: pcaProjection, message: "Projecting..."},
+    [MDS_MODE]: {compute: mdsProjection, message: "Computing metric MDS (the page freezes for a moment)..."},
+    [AUTOENCODER_MODE]: {compute: autoencoderProjection, message: "Preparing autoencoder..."},
 };
 
-let mode = PCA_MODE;
-let cloud; // set by initialize
+let cloud; // set by prepare
 const cloudHolder = document.createElement("div");
 const statusLine = IO.status();
 
-const show = () => {
-    const {points, progress} = projections[mode];
-    if (points) cloud.show();
-    else cloud.hide();
-    if (!points) return statusLine.busy(progress);
-    cloud.update(points);
-    statusLine.set("Drag to rotate, scroll to zoom");
+// Loads the faces and computes the PCA that all the projections use.
+const prepare = async progress => {
+    await progress("Loading the faces...");
+    samples = await IO.loadCelebrityFaces();
+    await progress(`Computing PCA of ${samples.length} faces, the page freezes for some seconds...`);
+    pca = PCA.new(samples, dimensions);
+    coordinates = samples.map(sample => pca.proj(sample));
+    cloud = IO.projectImages(samples, pcaProjection(), {quadSize: 0.08});
+    cloud.hide();
+    cloudHolder.append(cloud.canvas.DOM);
 };
 
-// Each projection is computed the first time it is selected, and shown if it is still the selected one when it is ready.
-const select = async name => {
-    mode = name;
-    if (!cloud) return; // initialize selects the mode when it ends
-    const projection = projections[name];
-    await show();
-    if (projection.points || projection.running) return;
-    projection.running = true;
-    try {
-        projection.points = await projection.compute(text => {
-            projection.progress = text;
-            if (mode === name) statusLine.busy(text);
-        });
-        if (mode === name) show();
-    } catch (error) {
-        if (mode === name) statusLine.error(error);
-        else console.error(error); // selecting it again tries again
-    }
-    projection.running = false;
-};
-
-// Loads the images and computes the PCA that all the projections use.
-const initialize = async () => {
-    await statusLine.run("Loading the faces...", async () => {
-        samples = await IO.loadCelebrityFaces();
-        await statusLine.busy(`Computing PCA of ${samples.length} faces, the page freezes for some seconds...`);
-        pca = PCA.new(samples, dimensions);
-        coordinates = samples.map(sample => pca.proj(sample));
-        projections[PCA_MODE].points = pcaProjection();
-        cloud = IO.projectImages(samples, projections[PCA_MODE].points, {quadSize: 0.08});
-        cloudHolder.append(cloud.canvas.DOM);
-    });
-    if (cloud) select(mode);
-};
-initialize();
+// Each projection is computed the first time it is selected.
+const loader = IO.lazy((name, progress) => projections[name].compute(progress), {
+    status: statusLine,
+    prepare,
+    message: name => projections[name].message,
+    hide: () => cloud?.hide(),
+    show: points => {
+        cloud.update(points);
+        cloud.show();
+        return "Drag to rotate, scroll to zoom";
+    },
+});
+loader.select(PCA_MODE);
 
 const ui = IO.UI(
-    IO.select("Projection:", Object.keys(projections), {value: mode, onChange: select}),
+    IO.select("Projection:", Object.keys(projections), {value: PCA_MODE, onChange: loader.select}),
     statusLine,
     cloudHolder,
 );

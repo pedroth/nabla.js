@@ -1,18 +1,6 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
-const {normalizeVectors, boundingBox, randomInBox, fieldArrows} = Utils;
-
-// name -> file of each mesh, smallest first
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {boundingBox, randomInBox, fieldArrows} = Utils;
 
 const neighbors = 4;
 const smoothing = 16;
@@ -56,12 +44,10 @@ const showScene = ({targets, min, max}) => {
     corners.update([min, max], {color: [0, 0, 0]});
 };
 
-const train = async (name, id) => {
+const train = async (name, progress, check) => {
     // Center, scale, and orient the mesh as in the flow-matching demo.
-    const {vertices} = await IO.loadMesh(MESHES[name]);
-    if (vertices.length === 0) throw new Error(`The ${name} mesh contains no vertices`);
-    if (id !== request) return;
-    const targets = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: targets} = await IO.loadShape(name);
+    check();
     const model = HKmeans.new(targets, {rho: 0.1, kmeansIter: 2}).fit();
     const udf = point => model.udf(point, neighbors, smoothUnion);
 
@@ -90,22 +76,15 @@ const train = async (name, id) => {
     arrows.update([]);
     plot.render();
 
-    const {theta} = await fitDataAsync(
-        samples.map(sample => sample.point),
-        samples.map(sample => sample.gradient),
-        field.model,
-        {
-            epochs: 5000,
-            batch: 32,
-            optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
-            continuationEvery: 50, // short steps, the page must answer to the selector while it trains
-            continuationFn: ({epoch, loss}) => {
-                if (id !== request) throw new Error("Replaced by another mesh"); // stops the fit
-                statusLine.busy(`Training on ${name}: epoch ${epoch + 1}/5000, loss ${loss.toFixed(4)}`);
-            },
-        },
-    );
-    field.setWeights(theta);
+    await IO.train(samples.map(sample => sample.point), samples.map(sample => sample.gradient), field, {
+        label: `Training on ${name}`,
+        progress,
+        check, // stops the fit
+        epochs: 5000,
+        batch: 32,
+        optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
+        continuationEvery: 50, // short steps, the page must answer to the selector while it trains
+    });
 
     // Show a sparse grid of capped negative-gradient arrows.
     const lines = fieldArrows(
@@ -117,32 +96,22 @@ const train = async (name, id) => {
 
 let mesh = "Bunny";
 const statusLine = IO.status("", {width: "auto"});
-const trained = {}; // the finished fits
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!trained[name]) {
-            await statusLine.busy(`Preparing ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            const result = await train(name, id);
-            if (id !== request) return;
-            trained[name] = result;
-        }
-        current = trained[name];
+const fits = IO.lazy(train, {
+    status: statusLine,
+    cancel: true, // only the selected mesh trains
+    message: name => `Preparing ${name}, the page freezes for a while...`,
+    show: (next, name) => {
+        current = next;
         showScene(current);
         arrows.update(current.lines);
         generateTrajectory();
         showTime(time);
-        statusLine.set(`${mesh}: trained, move the sliders`);
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+        return `${name}: trained, move the sliders`;
+    },
+});
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: fits.select}),
     statusLine,
     plot,
     IO.slider("t:", {min: 0, max: 1, step: 1 / steps, value: 0, onChange: showTime}),
@@ -159,5 +128,5 @@ const ui = IO.UI(
         },
     }),
 );
-selectMesh(mesh);
+fits.select(mesh);
 ui;

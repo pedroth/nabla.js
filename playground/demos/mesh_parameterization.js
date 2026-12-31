@@ -1,16 +1,5 @@
 const {vec} = NMath;
-const {normalizeVectors, distance} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {distance} = Utils;
 
 // Spectral coordinates: the two lowest non constant eigenvectors of a Laplacian of the vertices, of the mesh or of a graph.
 const eigenvectors = {
@@ -44,12 +33,10 @@ const checker = IO.texture(1024, 1024, (u, v) => {
 let mesh = "Pelvis";
 let laplacian = "mesh";
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes, each one keeps the coordinates already computed for it
 
 // Center the vertices and scale them to fit the box [-1, 1]^3.
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: pts, faces} = await IO.loadShape(name);
     console.log(`${name}: ${pts.length} vertices, ${faces.length} faces`);
     return {name, faces, pts, points: pts.map(point => point.toArray()), computed: {}};
 };
@@ -64,36 +51,30 @@ const texCoordsOf = (shape, laplacian) => {
     const [u, v] = shape.computed[laplacian];
     return shape.pts.map((_, i) => [u[i], v[i]]);
 };
-const report = () => statusLine.set(`${mesh}, ${laplacian === "mesh" ? "DEC mesh Laplacian" : "graph Laplacian"}`);
 
-shapes[mesh] = await loadShape(mesh);
-const plot = IO.raster(shapes[mesh].points, shapes[mesh].faces, {texture: checker, texCoords: texCoordsOf(shapes[mesh], laplacian)});
-report();
+const first = await loadShape(mesh);
+const plot = IO.raster(first.points, first.faces, {texture: checker, texCoords: texCoordsOf(first, laplacian)});
 
 // A mesh is loaded, and its coordinates computed, the first time they are selected.
-let request = 0;
-const update = async () => {
-    const id = ++request;
-    const name = mesh;
-    try {
-        if (!shapes[name]?.computed[laplacian]) {
-            await statusLine.busy(`Computing the coordinates of ${name}, the page freezes for a while...`);
-            if (id !== request) return; // something else was selected meanwhile
-            shapes[name] ??= await loadShape(name);
-        }
-        if (id !== request) return;
-        const shape = shapes[name];
-        const texCoords = texCoordsOf(shape, laplacian);
+const meshes = {};
+const coordinates = IO.lazy(async ([name, laplacian]) => {
+    const shape = await (meshes[name] ??= loadShape(name));
+    return {shape, texCoords: texCoordsOf(shape, laplacian)};
+}, {
+    status: statusLine,
+    message: ([name]) => `Computing the coordinates of ${name}, the page freezes for a while...`,
+    show: ({shape, texCoords}, [name, laplacian]) => {
         plot.update(shape.points, shape.faces, {texCoords});
         plot.render();
-        report();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+        return `${name}, ${laplacian === "mesh" ? "DEC mesh Laplacian" : "graph Laplacian"}`;
+    },
+});
+meshes[mesh] = first;
+const update = () => coordinates.select([mesh, laplacian]);
+update();
 
 const ui = IO.UI(
-    IO.select('Mesh:', Object.keys(MESHES), {value: mesh, onChange: name => { mesh = name; update(); }}),
+    IO.select('Mesh:', Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; update(); }}),
     statusLine,
     plot,
     IO.toggle('Graph Laplacian', 'DEC mesh Laplacian', {

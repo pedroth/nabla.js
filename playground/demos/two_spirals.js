@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {x, y} = IO.loadSpiralData();
 const nn = NeuralNet.builder()
     .input(2)
@@ -19,19 +19,15 @@ const plot = IO.plotPointCloud(x, {
     },
 });
 
-const updatePlot = ({theta, epoch, loss}) => {
-    nn.setWeights(theta);
-    if (epoch !== undefined) console.log(`Epoch ${epoch + 1}, loss: ${loss}`);
-    plot.render();
-};
-
 setTimeout(() => {
-    fitDataAsync(x, y, nn.model, {
+    IO.train(x, y, nn, {
         epochs: 3000,
         batch: 32,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 250,
-        continuationFn: updatePlot,
-    }).then(updatePlot).catch(error => console.error("Spiral training failed:", error));
+        onStep: () => plot.render(),
+        progress: console.log,
+        describe: ({epoch, loss}) => `Epoch ${epoch + 1}, loss: ${loss}`,
+    }).then(() => plot.render()).catch(error => console.error("Spiral training failed:", error));
 });
 plot;

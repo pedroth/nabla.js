@@ -1,16 +1,4 @@
 const {vec, smat} = NMath;
-const {normalizeVectors} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
 const dim = 3;
 
 let tau = 0.001; // time step
@@ -28,8 +16,7 @@ let ite = 1; // Default iterations per click
 // D grows like scale^2 and V like scale^3, so E has no minimum over the scale (it shrinks to a point or blows up):
 // after each step the mesh is rescaled to the original area, as in conformalized mean curvature flow
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const originalPts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: originalPts, faces} = await IO.loadShape(name);
     const originalMesh = Mesh.new(originalPts, faces);
     console.log(`${name}: ${originalPts.length} vertices, ${faces.length} faces`);
     return {
@@ -42,9 +29,7 @@ const loadShape = async name => {
 };
 
 let meshName = "Bob";
-const shapes = {}; // the loaded meshes
-shapes[meshName] = await loadShape(meshName);
-let shape = shapes[meshName]; // the mesh in the plots
+let shape = await loadShape(meshName); // the mesh in the plots
 let pts = shape.originalPts.slice();
 let totalSteps = 0;
 
@@ -116,27 +101,20 @@ const resetSimulation = () => {
 };
 
 // A mesh is loaded the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    meshName = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name}...`);
-            shapes[name] ??= await loadShape(name);
-        }
-        if (id !== request) return; // another mesh was selected meanwhile
-        shape = shapes[name];
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: name => `Loading ${name}...`,
+    show: next => {
+        shape = next;
         resetSimulation();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+    },
+});
+shapes.set(meshName, shape);
 
 resetSimulation();
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: meshName, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: meshName, onChange: name => { meshName = name; shapes.select(name); }}),
     IO.row(pointPlot, rasterPlot),
     IO.row(IO.button("Reset", resetSimulation), IO.button("Integrate", runIntegration)),
     statusLine,

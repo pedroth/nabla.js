@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {clamp} = Utils;
 const NEURAL_MODE = "Neural network";
 const KERNEL_MODE = "Kernel ridge regression";
@@ -26,26 +26,20 @@ const nn = NeuralNet.builder()
     .layer(1, NeuralNet.ACTIVATIONS.sigmoid)
     .build();
 const neuralGenerator = async (sample, checkCurrent) => {
-    const epochs = 1000;
-    const paintNetwork = theta => {
-        nn.setWeights(theta);
-        paint(sample, point => nn.eval(point));
-    };
+    const paintNetwork = () => paint(sample, point => nn.eval(point));
     await statusLine.busy("Preparing the neural network...");
     checkCurrent();
-    const {theta} = await fitDataAsync(coordinates, Array.from(sample), nn.model, {
-        epochs,
+    await IO.train(coordinates, Array.from(sample), nn, {
+        label: `Training on example ${example}`,
+        progress: statusLine.busy,
+        check: checkCurrent,
+        onStep: paintNetwork,
+        epochs: 1000,
         batch: 10,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 25,
-        continuationFn: ({epoch, loss, theta}) => {
-            checkCurrent();
-            paintNetwork(theta);
-            statusLine.busy(`Training on example ${example}: ${epoch + 1}/${epochs} (loss ${loss.toFixed(4)})`);
-        },
     });
-    checkCurrent();
-    paintNetwork(theta);
+    paintNetwork();
 };
 
 // 2. Kernel ridge regression: fitted on 1/4 of the pixels (even rows and columns), it fills in the others.
@@ -60,24 +54,13 @@ const kernelGenerator = sample => {
 const generators = {[NEURAL_MODE]: neuralGenerator, [KERNEL_MODE]: kernelGenerator};
 
 // Only the last run counts: a change in the UI makes checkCurrent throw in the previous one, which stops its training.
-let currentRun = 0;
-// waits for the slider to stop
-const generateSoon = IO.debounce(async (sample, run, checkCurrent) => {
-    try {
-        await generators[mode](sample, checkCurrent);
-        if (run === currentRun) statusLine.set(`Example ${example} of ${samples.length}: original (left), generated (right)`);
-    } catch (error) {
-        if (run === currentRun) statusLine.error(error);
-    }
-}, 150);
+const regenerate = IO.latest(async checkCurrent => {
+    await generators[mode](samples[example - 1], checkCurrent);
+    return `Example ${example} of ${samples.length}: original (left), generated (right)`;
+}, {status: statusLine});
 const generate = () => {
-    const run = ++currentRun;
-    const checkCurrent = () => {
-        if (run !== currentRun) throw new Error("Replaced by a newer run");
-    };
-    const sample = samples[example - 1];
-    image.update([sample]); // the original changes right away, the generated image when there is a new one
-    generateSoon(sample, run, checkCurrent);
+    image.update([samples[example - 1]]); // the original changes right away, the generated image when there is a new one
+    regenerate();
 };
 generate();
 

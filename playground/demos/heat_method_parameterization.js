@@ -1,16 +1,5 @@
 const {vec} = NMath;
-const {normalizeVectors} = Utils;
 
-const MESHES = {
-    Pretzel: '/assets/pretzel.obj',
-    'Double torus': '/assets/2torus.obj',
-    Bunny: '/assets/bunny.obj',
-    Spot: '/assets/spot.obj',
-    Rocker: '/assets/rocker.obj',
-    Bob: '/assets/bob.obj',
-    Pelvis: '/assets/pelvis.obj',
-    Tiger: '/assets/tiger.obj',
-};
 const DATASET = 'Bunny'; // the mesh shown first, it can be changed in the UI
 
 // Geodesic polar coordinates around a source vertex, computed from the points only, the faces are just used to draw the texture:
@@ -20,9 +9,7 @@ const DATASET = 'Bunny'; // the mesh shown first, it can be changed in the UI
 // The angle jumps by 2 pi along the seam, the checker wraps around there.
 // Centers the vertices and scales them to fit the box [-1, 1]^3, z is up.
 const load = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const rawPoints = vertices.map(vertex => vec(...vertex));
-    const pts = normalizeVectors(rawPoints, {zUp: true});
+    const {vectors: pts, faces} = await IO.loadShape(name);
     return {points: pts.map(point => point.toArray()), faces, heat: HeatMethod.new(pts, {k: 8})};
 };
 let model = await load(DATASET);
@@ -65,7 +52,7 @@ const setDataset = async name => {
 
 const ui = IO.UI(
     plot,
-    IO.select('Mesh:', Object.keys(MESHES), {value: DATASET, onChange: setDataset}),
+    IO.select('Mesh:', Object.keys(IO.MESHES), {value: DATASET, onChange: setDataset}),
     IO.slider('Time t:', {
         min: 1,
         max: 100,

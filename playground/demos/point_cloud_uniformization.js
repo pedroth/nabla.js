@@ -1,16 +1,5 @@
 const {vec, smat} = NMath;
-const {normalizeVectors, distance} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {distance} = Utils;
 const dim = 3;
 
 // Point cloud uniformization: the heat flow dx/dt = -L x of the coordinates, with L the Laplacian of the kNN graph
@@ -18,8 +7,7 @@ const dim = 3;
 // 1/2 sum over edges ij of w_ij |x_i - x_j|^2, which pulls every point towards its neighbors and smooths the cloud
 const sigma = 0.05;
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const originalPts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: originalPts, faces} = await IO.loadShape(name);
     const n = originalPts.length;
     const graph = Graph.knn(originalPts, 4, distance);
     const laplacianAt = positions => {
@@ -46,9 +34,7 @@ const MAX_ALPHA_RATIO = 10; // past the explicit limit, to compare both
 let updateLaplacian = true;
 
 let mesh = "Bob";
-const shapes = {}; // the loaded meshes, each one keeps its eigenvectors
-shapes[mesh] = await loadShape(mesh);
-let shape = shapes[mesh]; // the mesh in the plots
+let shape = await loadShape(mesh); // the mesh in the plots
 let pts = shape.originalPts.slice();
 let alphaRatio = Math.min(1, 0.05 / shape.maxStableAlpha);
 let totalSteps = 0;
@@ -169,27 +155,20 @@ const resetSimulation = () => {
 };
 
 // A mesh is loaded the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name}...`);
-            shapes[name] ??= await loadShape(name);
-        }
-        if (id !== request) return; // another mesh was selected meanwhile
-        shape = shapes[name];
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: name => `Loading ${name}...`,
+    show: next => {
+        shape = next;
         resetSimulation();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+    },
+});
+shapes.set(mesh, shape);
 
 resetSimulation();
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; shapes.select(name); }}),
     IO.row(pointPlot, rasterPlot),
     IO.row(IO.button("Reset", resetSimulation), IO.button("Integrate", runIntegration)),
     statusLine,

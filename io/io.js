@@ -19,6 +19,7 @@ import { Symbolic } from "../src/Symbolic/index.js";
 import { Utils } from "../src/Utils/index.js";
 import { parse as parseMarkdown, render as renderMarkdown } from "https://cdn.jsdelivr.net/npm/nabladown.js/dist/web/index.js";
 import DOM from "./DomBuilder.js";
+import { latest, lazy, train } from "./async.js";
 import { debounce, SOURCE, useState } from "./utils.js";
 
 // hide and show keep the space of the plot in the page, so the layout does not jump.
@@ -642,6 +643,11 @@ IO.button = (title, onClick) => control("button", { title, onClick });
  * @returns {Function} Debounced function.
  */
 IO.debounce = debounce;
+
+// see async.js
+IO.lazy = lazy;
+IO.latest = latest;
+IO.train = train;
 
 /**
  * Creates a status line, to tell the user what a demo is doing.
@@ -1284,6 +1290,33 @@ IO.loadMesh = async function (objPath) {
         }
     }
     return { vertices, normals, textureCoords, faces };
+};
+
+/** Name -> file of each example mesh, smallest first. */
+IO.MESHES = Object.freeze({
+    "Pretzel": "/assets/pretzel.obj",
+    "Double torus": "/assets/2torus.obj",
+    "Bunny": "/assets/bunny.obj",
+    "Spot": "/assets/spot.obj",
+    "Rocker": "/assets/rocker.obj",
+    "Bob": "/assets/bob.obj",
+    "Pelvis": "/assets/pelvis.obj",
+    "Tiger": "/assets/tiger.obj",
+});
+
+/**
+ * Loads a mesh, centered and scaled to fit the box [-1, 1]^3.
+ * @param {string} name - A key of {@link IO.MESHES}, or the path of an OBJ file.
+ * @param {object} [options]
+ * @param {boolean} [options.zUp=true] - Turns the y up mesh into a z up one, as the 3D plots expect.
+ * @returns {Promise<{name: string, vectors: object[], points: number[][], faces: object[]}>} The vertices as
+ * vectors and as arrays, and the OBJ faces `{vertices: [i, j, k]}`.
+ */
+IO.loadShape = async function (name, { zUp = true } = {}) {
+    const { vertices, faces } = await IO.loadMesh(IO.MESHES[name] ?? name);
+    if (vertices.length === 0) throw new Error(`The ${name} mesh contains no vertices`);
+    const vectors = Utils.normalizeVectors(vertices.map(vertex => NMath.vec(...vertex)), { zUp });
+    return { name, vectors, points: vectors.map(vector => vector.toArray()), faces };
 };
 
 

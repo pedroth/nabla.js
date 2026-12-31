@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {clamp} = Utils;
 const NEURAL_MODE = "Neural network";
 const KERNEL_MODE = "Kernel ridge regression";
@@ -37,28 +37,26 @@ const nn = NeuralNet.builder()
     .layer(25)
     .layer(3, NeuralNet.ACTIVATIONS.sigmoid)
     .build();
+const evaluate = () => Float32Array.from(coordinates.flatMap(point => Array.from(nn.eval(point))));
 const generateWith = weights => {
     nn.setWeights(weights);
-    return Float32Array.from(coordinates.flatMap(point => Array.from(nn.eval(point))));
+    return evaluate();
 };
 const trainedWeights = new Map(); // face -> weights, so each face is trained only once
 const trainFace = async (face, checkCurrent) => {
     if (trainedWeights.has(face)) return trainedWeights.get(face);
-    const epochs = 1000;
     await statusLine.busy(`Preparing the network of face ${face}...`);
     checkCurrent();
-    const {theta} = await fitDataAsync(coordinates, colorsOf(samples[face - 1]), nn.model, {
-        epochs,
+    const theta = await IO.train(coordinates, colorsOf(samples[face - 1]), nn, {
+        label: `Training on face ${face}`,
+        progress: statusLine.busy,
+        check: checkCurrent,
+        onStep: () => image.update(evaluate()),
+        epochs: 1000,
         batch: 20,
         optimizer: OPTIMIZERS.ADAMW({learningRate: 0.01}),
         continuationEvery: 25,
-        continuationFn: ({epoch, loss, theta}) => {
-            checkCurrent();
-            image.update(generateWith(theta));
-            statusLine.busy(`Training on face ${face}: ${epoch + 1}/${epochs} (loss ${loss.toFixed(4)})`);
-        },
     });
-    checkCurrent();
     trainedWeights.set(face, theta);
     return theta;
 };
@@ -93,35 +91,25 @@ const showInterpolation = () => {
 };
 
 // Only the last run counts: a change in the UI makes checkCurrent throw in the previous one, which stops its training.
-let currentRun = 0;
-// waits for the slider to stop
-const computeSoon = IO.debounce(async (run, checkCurrent) => {
-    try {
-        if (!samples) {
-            await statusLine.busy("Loading celebrity faces...");
-            const faces = await IO.loadCelebrityFaces(FACE_COUNT);
-            if (faces.length < FACE_COUNT) throw new Error(`At least ${FACE_COUNT} faces are required`);
-            samples = faces;
-            showOriginals();
-            checkCurrent();
-        }
-        const result = await methods[mode](checkCurrent);
+const recompute = IO.latest(async checkCurrent => {
+    if (!samples) {
+        await statusLine.busy("Loading celebrity faces...");
+        const faces = await IO.loadCelebrityFaces(FACE_COUNT);
+        if (faces.length < FACE_COUNT) throw new Error(`At least ${FACE_COUNT} faces are required`);
+        samples = faces;
+        showOriginals();
         checkCurrent();
-        interpolate = result;
-        showInterpolation();
-        statusLine.set(`Face ${exampleA} (left), interpolation (middle), face ${exampleB} (right)`);
-    } catch (error) {
-        if (run === currentRun) statusLine.error(error);
     }
-}, 150);
+    const result = await methods[mode](checkCurrent);
+    checkCurrent();
+    interpolate = result;
+    showInterpolation();
+    return `Face ${exampleA} (left), interpolation (middle), face ${exampleB} (right)`;
+}, {status: statusLine});
 const compute = () => {
-    const run = ++currentRun;
-    const checkCurrent = () => {
-        if (run !== currentRun) throw new Error("Replaced by a newer run");
-    };
     interpolate = undefined;
     if (samples) showOriginals(); // they change right away, the interpolation when there is a new one
-    computeSoon(run, checkCurrent);
+    recompute();
 };
 compute();
 

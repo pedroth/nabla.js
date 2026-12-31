@@ -1,5 +1,5 @@
 const {vec, mat} = NMath;
-const {normalizeVectors, distance} = Utils;
+const {distance} = Utils;
 
 // ---- Parameters ----
 // Skeleton density per mesh: CLUSTER_RATIO is the number of nodes (K-means centers) as a fraction of the mesh
@@ -55,8 +55,7 @@ const build = async name => {
     const start = performance.now();
     const {path, CLUSTER_RATIO, KNN_K} = MESHES[name];
     // ---- 1. Load the mesh and normalize it to [-1, 1]^3 (z is up) ----
-    const {vertices: rawVertices, faces} = await IO.loadMesh(path);
-    const mesh = normalizeVectors(rawVertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: mesh, faces} = await IO.loadShape(path);
 
     // ---- 2. K-means: the skeleton nodes are the cluster centers ----
     const clusters = Math.ceil(CLUSTER_RATIO * mesh.length);
@@ -107,9 +106,7 @@ const build = async name => {
 };
 
 let meshName = "bunny";
-const simulations = {}; // the prepared meshes
-simulations[meshName] = await build(meshName);
-let sim = simulations[meshName]; // the one in the plot
+let sim = await build(meshName); // the one in the plot
 
 const skinMesh = () => {
     const positions = sim.pbd.getPositions();
@@ -238,30 +235,23 @@ const restart = async () => {
 };
 
 // A mesh is prepared the first time it is selected, the simulation then starts again from the top.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    meshName = name;
-    pause();
-    try {
-        if (!simulations[name]) {
-            await statusLine.busy(`Preparing ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            simulations[name] = await build(name);
-        }
-        if (id !== request) return;
-        sim = simulations[name];
-        await restart();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+const simulations = IO.lazy(build, {
+    status: statusLine,
+    message: name => `Preparing ${name}, the page freezes for a while...`,
+    hide: pause,
+    show: next => {
+        pause();
+        sim = next;
+        restart();
+    },
+});
+simulations.set(meshName, sim);
 
 updateStatus();
 play();
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: meshName, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(MESHES), {value: meshName, onChange: name => { meshName = name; simulations.select(name); }}),
     raster,
     statusLine,
     IO.row(

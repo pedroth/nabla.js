@@ -1,17 +1,4 @@
-const {vec} = NMath;
-const {normalizeVectors, rescale, heatColor, distance} = Utils;
-
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {rescale, heatColor, distance} = Utils;
 
 const toColors = values => rescale(values, {flatTolerance: 0.05}).map(heatColor);
 const log = message => {
@@ -22,14 +9,11 @@ const log = message => {
 let mesh = "Bunny";
 let sourceRatio = 0; // position of the source in the vertex list, from 0 to 1, valid for every mesh
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes and their eigenvectors
 
 const loadingMessage = name => `Loading ${name} and computing the eigenvectors of its graph Laplacian, the page freezes for a while...`;
 
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
-    const points = pts.map(point => point.toArray());
+    const {vectors: pts, points, faces} = await IO.loadShape(name);
     const start = performance.now();
     const graph = Graph.knn(pts, 4, distance);
     const sigma = 0.05;
@@ -41,8 +25,7 @@ const loadShape = async name => {
     return {name, points, faces, eigenvalues, eigenArrays};
 };
 
-shapes[mesh] = await loadShape(mesh);
-let shape = shapes[mesh]; // the mesh in the plots
+let shape = await loadShape(mesh); // the mesh in the plots
 const sourceVertex = () => Math.round(sourceRatio * (shape.points.length - 1));
 let time = 0;
 const PULSE_RADIUS = 0.2; // the wave starts at rest, as a gaussian bump around the source
@@ -88,28 +71,20 @@ const updateWave = () => {
 };
 
 // A mesh is loaded the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(loadingMessage(name));
-            if (id !== request) return; // another mesh was selected meanwhile
-            shapes[name] = await loadShape(name);
-        }
-        if (id !== request) return;
-        shape = shapes[name];
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: loadingMessage,
+    show: next => {
+        shape = next;
         updateWave();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+    },
+});
+shapes.set(mesh, shape);
 
 log(`${mesh}, time = ${time}, source vertex ${sourceVertex()}`);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; shapes.select(name); }}),
     statusLine,
     view,
     IO.slider("Time:", {

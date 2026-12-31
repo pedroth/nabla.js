@@ -1,16 +1,5 @@
 const {vec} = NMath;
-const {normalizeVectors, distance} = Utils;
-// name -> file of each mesh, smallest first
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {distance} = Utils;
 
 // ---------- parameters ----------
 const K = 10;                 // number of clusters
@@ -31,8 +20,7 @@ const colorByLabel = (labels, palette) => labels.map(label => palette[label]);
 
 const palette = randomColors(K);
 const build = async name => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(v => vec(...v)), {zUp: true});
+    const {vectors: pts} = await IO.loadShape(name);
 
     // ---------- spectral embedding ----------
     const graph = Graph.knn(pts, knnNeighbors, distance);
@@ -53,38 +41,27 @@ const build = async name => {
 
 // A mesh is loaded and computed the first time it is selected.
 let mesh = "Bob";
-const shapes = {};
 const statusLine = IO.status("", {width: "auto"});
-const report = shape => statusLine.set(`${mesh}: ${shape.count} vertices`);
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Clustering ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            shapes[name] = await build(name);
-        }
-        if (id !== request) return;
-        simpleKmeansPlot.update(shapes[name].points, {color: shapes[name].simple});
-        spectralKmeansPlot.update(shapes[name].points, {color: shapes[name].spectral});
+const shapes = IO.lazy(build, {
+    status: statusLine,
+    message: name => `Clustering ${name}, the page freezes for a while...`,
+    show: (shape, name) => {
+        simpleKmeansPlot.update(shape.points, {color: shape.simple});
+        spectralKmeansPlot.update(shape.points, {color: shape.spectral});
         simpleKmeansPlot.render();
         spectralKmeansPlot.render();
-        report(shapes[name]);
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
-shapes[mesh] = await build(mesh);
-report(shapes[mesh]);
+        return `${name}: ${shape.count} vertices`;
+    },
+});
+const first = await shapes.get(mesh);
 
 // ---------- plots ----------
-const simpleKmeansPlot = IO.plotPointCloud(shapes[mesh].points, {color: shapes[mesh].simple});
-const spectralKmeansPlot = IO.plotPointCloud(shapes[mesh].points, {color: shapes[mesh].spectral});
+const simpleKmeansPlot = IO.plotPointCloud(first.points, {color: first.simple});
+const spectralKmeansPlot = IO.plotPointCloud(first.points, {color: first.spectral});
+shapes.select(mesh);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: shapes.select}),
     statusLine,
     IO.row(simpleKmeansPlot, spectralKmeansPlot),
 );

@@ -1,16 +1,5 @@
-const {vec, smat} = NMath;
-const {normalizeVectors, distance} = Utils;
-// name -> file of each mesh, smallest first
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {smat} = NMath;
+const {distance} = Utils;
 
 const k = 8;
 const normalLength = 0.05;
@@ -45,8 +34,7 @@ const toColors = scores => scores.map(s => {
 });
 
 const build = async name => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: pts} = await IO.loadShape(name);
     const graph = Graph.knn(pts, k, distance);
     // the normal is the eigenvector with the lowest eigenvalue of the neighborhood covariance
     const estimateNormal = id => {
@@ -68,39 +56,30 @@ const build = async name => {
     return {count: pts.length, before: describe(normals), after: describe(oriented)};
 };
 
-// A mesh is loaded and computed the first time it is selected.
-let mesh = "Bunny";
-const shapes = {};
 const statusLine = IO.status("", {width: "auto"});
-const report = shape => statusLine.set(`${mesh}: ${shape.count} vertices, inconsistent normals before: ${shape.before.inconsistent}, after: ${shape.after.inconsistent}`);
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Estimating the normals of ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            shapes[name] = await build(name);
-        }
-        if (id !== request) return;
-        beforePlot.update(shapes[name].before.lines, {color: shapes[name].before.colors});
-        afterPlot.update(shapes[name].after.lines, {color: shapes[name].after.colors});
-        beforePlot.render();
-        afterPlot.render();
-        report(shapes[name]);
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
-shapes[mesh] = await build(mesh);
-report(shapes[mesh]);
+// filled when the first mesh is ready
+const placeholder = [[[0, 0, 0], [0, 0, 0]]];
+const beforePlot = IO.plotLineCloud(placeholder);
+const afterPlot = IO.plotLineCloud(placeholder);
 
-const beforePlot = IO.plotLineCloud(shapes[mesh].before.lines, {color: shapes[mesh].before.colors});
-const afterPlot = IO.plotLineCloud(shapes[mesh].after.lines, {color: shapes[mesh].after.colors});
+const show = ({count, before, after}, name) => {
+    beforePlot.update(before.lines, {color: before.colors});
+    afterPlot.update(after.lines, {color: after.colors});
+    beforePlot.render();
+    afterPlot.render();
+    return `${name}: ${count} vertices, inconsistent normals before: ${before.inconsistent}, after: ${after.inconsistent}`;
+};
+
+// A mesh is loaded and computed the first time it is selected.
+const shapes = IO.lazy(build, {
+    status: statusLine,
+    show,
+    message: name => `Estimating the normals of ${name}, the page freezes for a while...`,
+});
+shapes.select("Bunny");
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: "Bunny", onChange: shapes.select}),
     statusLine,
     IO.row(beforePlot, afterPlot),
 );

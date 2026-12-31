@@ -1,21 +1,7 @@
-const {vec} = NMath;
-const {normalizeVectors, distance} = Utils;
-
-// name -> file of each mesh, smallest first
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {distance} = Utils;
 
 const build = async name => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: pts} = await IO.loadShape(name);
     const graph = Graph.knn(pts, 4, distance);
     const lines = graph.getVertices().flatMap(({id, vertex}) =>
         graph.getNeighbors(id)
@@ -27,35 +13,24 @@ const build = async name => {
 
 // A mesh is loaded and computed the first time it is selected.
 let mesh = "Bunny";
-const shapes = {};
 const statusLine = IO.status("", {width: "auto"});
-const report = shape => statusLine.set(`${mesh}: ${shape.count} vertices`);
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Building the graph of ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            shapes[name] = await build(name);
-        }
-        if (id !== request) return;
-        plot.update(shapes[name].lines, {color});
+const shapes = IO.lazy(build, {
+    status: statusLine,
+    message: name => `Building the graph of ${name}, the page freezes for a while...`,
+    show: (shape, name) => {
+        plot.update(shape.lines, {color});
         plot.render();
-        report(shapes[name]);
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
-shapes[mesh] = await build(mesh);
-report(shapes[mesh]);
+        return `${name}: ${shape.count} vertices`;
+    },
+});
+const first = await shapes.get(mesh);
 
 const color = [0.2, 0.8, 1];
-const plot = IO.plotLineCloud(shapes[mesh].lines, {color});
+const plot = IO.plotLineCloud(first.lines, {color});
+shapes.select(mesh);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: shapes.select}),
     statusLine,
     plot,
 );

@@ -1,28 +1,13 @@
-const {vec} = NMath;
-const {normalizeVectors, rescale, heatColor, distance} = Utils;
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {rescale, heatColor, distance} = Utils;
 const toColors = values => rescale(values, {flatTolerance: 0.05}).map(heatColor);
 
 let mesh = "Bunny";
 let sourceRatio = 0; // position of the heat source in the vertex list, from 0 to 1, valid for every mesh
 let time = 0;
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes and their eigenvectors
 
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
-    const points = pts.map(point => point.toArray());
+    const {vectors: pts, points, faces} = await IO.loadShape(name);
     const start = performance.now();
     const graph = Graph.knn(pts, 4, distance);
     const sigma = 0.05;
@@ -53,36 +38,28 @@ const heatColors = shape => {
     return toColors(heat(shape, sourceVertex(shape), time));
 };
 
-shapes[mesh] = await loadShape(mesh);
-const initialColors = heatColors(shapes[mesh]);
-const view = IO.plotMesh(shapes[mesh], {color: initialColors});
+let shape = await loadShape(mesh); // the mesh in the plots
+const view = IO.plotMesh(shape, {color: heatColors(shape)});
 
 const updateHeat = () => {
-    const shape = shapes[mesh];
-    if (!shape) return; // still loading, the current values are used when it ends
+    if (shape.name !== mesh) return; // still loading, the current values are used when it ends
     const colors = heatColors(shape);
     view.update(shape, colors);
 };
 
 // A mesh is loaded the first time it is selected.
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name} and computing the eigenvectors of its graph Laplacian, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            shapes[name] = await loadShape(name);
-        }
-        if (id === request) updateHeat();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+const shapes = IO.lazy(loadShape, {
+    status: statusLine,
+    message: name => `Loading ${name} and computing the eigenvectors of its graph Laplacian, the page freezes for a while...`,
+    show: next => {
+        shape = next;
+        updateHeat();
+    },
+});
+shapes.set(mesh, shape);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; shapes.select(name); }}),
     statusLine,
     view,
     IO.slider("Time:", {

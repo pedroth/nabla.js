@@ -64,6 +64,27 @@ export class NeuralNet {
         return this.dfSymbolicNN({ ...argMap, ...this.weightsMap });
     }
 
+    /**
+     * The layers from `from` up to, not including, `to`, as a network of their own with a copy of their weights.
+     * For example the encoder and the decoder of an autoencoder. A positional encoding counts as a layer, and the
+     * network cannot start just after one.
+     */
+    slice(from, to = this.hiddenLayers.length) {
+        if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from >= to || to > this.hiddenLayers.length) {
+            throw new Error(`Invalid layers ${from} to ${to} of ${this.hiddenLayers.length}`);
+        }
+        const previous = this.hiddenLayers[from - 1];
+        if (previous?.type === "positionalEncoding") {
+            throw new Error("A network cannot start just after a positional encoding");
+        }
+        const network = new NeuralNet(previous?.numberOfNeurons ?? this.inputDim, this.hiddenLayers.slice(from, to));
+        network.setWeights(Object.fromEntries(Object.keys(network.weightsMap).map(key => {
+            const source = key.replace(/^([Wb])(\d+)/, (_, name, layer) => `${name}${Number(layer) + from}`);
+            return [key, this.weightsMap[source]];
+        })));
+        return network;
+    }
+
     toString() {
         return `NeuralNet(inputDim=${this.inputDim}, hiddenLayers=${JSON.stringify(this.hiddenLayers)})`;
     }

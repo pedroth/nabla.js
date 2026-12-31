@@ -88,3 +88,30 @@ test("toString and toVisual", () => {
     expect(visual.value).toContain("x_0");
     expect(visual.value).toContain("b0_0");
 });
+
+describe("slice", () => {
+    const { linear } = NeuralNet.ACTIVATIONS;
+    const network = NeuralNet.builder().input(3).layer(4).layer(2, linear).layer(4).layer(3, linear).build();
+
+    test("composing the two parts gives the whole network", () => {
+        const input = [0.1, -0.5, 0.7];
+        const encoder = network.slice(0, 2);
+        const decoder = network.slice(2);
+        const output = Array.from(decoder.eval(Array.from(encoder.eval(input))));
+        Array.from(network.eval(input)).forEach((value, i) => expect(output[i]).toBeCloseTo(value, 10));
+    });
+
+    test("copies the weights", () => {
+        const encoder = network.slice(0, 2);
+        const before = { ...network.weightsMap };
+        encoder.setWeights(Object.fromEntries(Object.keys(encoder.weightsMap).map(key => [key, 1])));
+        expect(network.weightsMap).toEqual(before);
+    });
+
+    test("rejects invalid layers", () => {
+        expect(() => network.slice(2, 2)).toThrow();
+        expect(() => network.slice(0, 5)).toThrow();
+        const encoded = NeuralNet.builder().input(2).positionalEncoding(1).layer(2).build();
+        expect(() => encoded.slice(1)).toThrow("positional encoding");
+    });
+});

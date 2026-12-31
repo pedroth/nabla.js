@@ -2,17 +2,7 @@ const {vec} = NMath;
 const {normalizeVectors, clamp, distance} = Utils;
 
 const ROLL = 'Swiss roll with a hole';
-const MESHES = {
-    Pretzel: '/assets/pretzel.obj',
-    'Double torus': '/assets/2torus.obj',
-    Bunny: '/assets/bunny.obj',
-    Spot: '/assets/spot.obj',
-    Rocker: '/assets/rocker.obj',
-    Bob: '/assets/bob.obj',
-    Pelvis: '/assets/pelvis.obj',
-    Tiger: '/assets/tiger.obj',
-};
-const DATASET = ROLL; // the dataset shown first: ROLL or a key of MESHES, it can be changed in the UI
+const DATASET = ROLL; // the dataset shown first: ROLL or a key of IO.MESHES, it can be changed in the UI
 const MESH_POINTS = 600; // number of vertices of a mesh that are kept, the graph needs n^2 memory and time
 
 const colorOf = x => [clamp(x), 0.1 + 0.8 * Math.sin(Math.PI * x), 1 - clamp(x)];
@@ -26,7 +16,7 @@ const swissRoll = () => {
 };
 // A random subset of the vertices of a mesh, z is up and the color is the height.
 const meshPoints = async name => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
+    const {vertices} = await IO.loadMesh(IO.MESHES[name]);
     const points = vertices
         .map(vertex => ({point: vec(...vertex), key: Math.random()}))
         .sort((a, b) => a.key - b.key)
@@ -179,7 +169,7 @@ const ui = IO.UI(
         panel('4. Stress GD Y (D: squared geodesic)', stressPlot),
         panel(lossLabel, lossPlot),
     ),
-    IO.select('Dataset:', [ROLL, ...Object.keys(MESHES)], {value: DATASET, onChange: setDataset}),
+    IO.select('Dataset:', [ROLL, ...Object.keys(IO.MESHES)], {value: DATASET, onChange: setDataset}),
     IO.slider('Learning rate (log10):', {
         min: -1,
         max: 2,

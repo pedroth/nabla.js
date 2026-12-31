@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
 const {clamp} = Utils;
 const components = 30;
@@ -117,25 +117,20 @@ const train = async () => {
         .build();
     const trainingStart = performance.now();
     let firstStepTime; // the first step includes the setup, the time left is estimated from the steps after it
-    const {theta} = await fitDataAsync(
-        training.map(sample => sample.point),
-        training.map(sample => sample.gradient),
-        field.model,
-        {
-            epochs: EPOCHS,
-            batch: 32,
-            optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
-            continuationEvery: 10,
-            continuationFn: ({ epoch, loss }) => {
-                const done = epoch + 1;
-                firstStepTime ??= performance.now();
+    await IO.train(training.map(sample => sample.point), training.map(sample => sample.gradient), field, {
+        epochs: EPOCHS,
+        batch: 32,
+        optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
+        continuationEvery: 10,
+        progress: log,
+        describe: ({epoch, loss}) => {
+            const done = epoch + 1;
+            firstStepTime ??= performance.now();
             const left = (performance.now() - firstStepTime) / 1000 / Math.max(1, done - 1) * (EPOCHS - done);
-                log(`Training: step ${done}/${EPOCHS}, mini-batch loss ${loss.toFixed(4)}, ${seconds(trainingStart)} s elapsed` +
-                    (done > 1 ? `, about ${Math.ceil(left)} s left` : ""));
-            },
+            return `Training: step ${done}/${EPOCHS}, mini-batch loss ${loss.toFixed(4)}, ${seconds(trainingStart)} s elapsed` +
+                (done > 1 ? `, about ${Math.ceil(left)} s left` : "");
         },
-    );
-    field.setWeights(theta);
+    });
     ready = true;
     log(`Trained in ${seconds(trainingStart)} s, draw a digit or take a random image, then submit`);
 };

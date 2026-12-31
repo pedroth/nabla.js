@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
 const network = NeuralNet.builder()
     .input(2)
@@ -16,14 +16,12 @@ const initialWeights = OPTIMIZERS.ADAMW().initTheta(weightKeys);
 const fitImage = async pixels => {
     const optimizer = OPTIMIZERS.ADAMW({learningRate: 0.01});
     optimizer.initTheta = () => ({...initialWeights});
-    const {theta} = await fitDataAsync(coordinates, pixels, network.model, {
+    return IO.train(coordinates, pixels, network, {
         epochs: 300,
         batch: 32,
         optimizer,
         continuationEvery: 50,
-        continuationFn: () => {},
     });
-    return theta;
 };
 const weightVector = theta => vec(...weightKeys.map(key => theta[key]));
 
@@ -64,7 +62,6 @@ const drawing = IO.drawMNIST({
         busy = true;
         statusLine.run("Training submitted image...", async () => {
             const theta = await fitImage(pixels);
-            network.setWeights(theta);
             reconstruction.update(Float32Array.from(coordinates.map(point => network.eval(point))));
             image.update(sampleForTarget.get(model.findNN(weightVector(theta))));
             return "Showing the submitted image reconstruction and its nearest MNIST sample.";

@@ -1,5 +1,3 @@
-const {vec} = NMath;
-const {normalizeVectors} = Utils;
 
 // ---------- parameters ----------
 const meshes = ["pretzel", "2torus", "bunny", "spot", "rocker", "bob", "pelvis", "tiger"]; // smallest first
@@ -48,8 +46,7 @@ const colorLevels = labels => {
 const cache = new Map(); // mesh name -> its points and the clustering at every level
 const loadClustering = async name => {
     if (!cache.has(name)) {
-        const {vertices} = await IO.loadMesh(`/assets/${name}.obj`);
-        const pts = normalizeVectors(vertices.map(v => vec(...v)), {zUp: true});
+        const {vectors: pts} = await IO.loadShape(`/assets/${name}.obj`);
         const model = HKmeans.new(pts, {rho, kmeansIter}).fit();
         const labels = model.getLabels().reverse(); // coarsest first
         cache.set(name, {
@@ -76,26 +73,20 @@ const draw = () => {
     status.set(describe());
 };
 
-let request = 0; // only the last selected mesh is shown
-const selectMesh = async name => {
-    const current = ++request;
-    try {
-        if (!cache.has(name)) await status.busy(`Clustering ${name}...`);
-        if (current !== request) return;
-        const next = await loadClustering(name);
-        if (current !== request) return;
+const clusterings = IO.lazy(loadClustering, {
+    status,
+    message: name => `Clustering ${name}...`,
+    show: (next, name) => {
         mesh = name;
         data = next;
         draw();
-    } catch (error) {
-        status.error(error);
-    }
-};
+    },
+});
 
 const ui = IO.UI(
     plot,
     status,
-    IO.select("Mesh:", meshes, {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", meshes, {value: mesh, onChange: clusterings.select}),
     IO.slider("Level, from coarse to fine:", {
         min: 0,
         max: maxDepth,

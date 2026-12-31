@@ -1,4 +1,4 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
 const {boundingBox, randomInBox, fieldArrows} = Utils;
 const {x: spiral} = IO.loadSpiralData({turns: 0.5});
@@ -61,19 +61,14 @@ const ui = IO.UI(
     }),
 );
 
-const {theta} = await fitDataAsync(
-    samples.map(sample => sample.point),
-    samples.map(sample => sample.gradient),
-    field.model,
-    {
-        epochs: 5000,
-        batch: 32,
-        optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
-        continuationEvery: 250,
-        continuationFn: ({epoch, loss}) => console.log(`Epoch ${epoch + 1}, loss ${loss.toFixed(4)}`),
-    },
-);
-field.setWeights(theta);
+await IO.train(samples.map(sample => sample.point), samples.map(sample => sample.gradient), field, {
+    epochs: 5000,
+    batch: 32,
+    optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
+    continuationEvery: 250,
+    progress: console.log,
+    describe: ({epoch, loss}) => `Epoch ${epoch + 1}, loss ${loss.toFixed(4)}`,
+});
 
 // Precompute trajectories so the sliders can move both forwards and backwards.
 const generateTrajectory = () => {

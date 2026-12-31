@@ -1,25 +1,11 @@
-const {fitDataAsync, OPTIMIZERS} = DataScience;
+const {OPTIMIZERS} = DataScience;
 const {vec} = NMath;
-const {normalizeVectors, boundingBox, randomInBox, fieldArrows} = Utils;
-
-// name -> file of each mesh, smallest first
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {boundingBox, randomInBox, fieldArrows} = Utils;
 
 const steps = 100;
 // Center and scale the vertices; rotate them so the mesh is upright in the 3D plot.
 const load = async name => {
-    const {vertices} = await IO.loadMesh(MESHES[name]);
-    if (vertices.length === 0) throw new Error(`The ${name} mesh contains no vertices`);
-    const targets = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
+    const {vectors: targets} = await IO.loadShape(name);
     const box = boundingBox(targets);
     const randomPoint = () => randomInBox(box);
     return {targets, randomPoint, initial: Array.from({length: 800}, randomPoint)};
@@ -48,9 +34,9 @@ const showTime = t => {
     plot.render();
 };
 
-const train = async (name, id) => {
+const train = async (name, progress, check) => {
     const {targets, randomPoint, initial} = await load(name);
-    if (id !== request) return;
+    check();
     current = undefined;
     plot.update(targets, {color: [0.4, 0.4, 0.4]});
     moving.update(initial, {color: [1, 0, 0]});
@@ -76,22 +62,15 @@ const train = async (name, id) => {
         .layer(3, NeuralNet.ACTIVATIONS.linear)
         .build();
 
-    const {theta} = await fitDataAsync(
-        samples.map(sample => sample.input),
-        samples.map(sample => sample.velocity),
-        field.model,
-        {
-            epochs: 5000,
-            batch: 32,
-            optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
-            continuationEvery: 50, // short steps, the page must answer to the selector while it trains
-            continuationFn: ({epoch, loss}) => {
-                if (id !== request) throw new Error("Replaced by another mesh"); // stops the fit
-                statusLine.busy(`Training on ${name}: epoch ${epoch + 1}/5000, loss ${loss.toFixed(4)}`);
-            },
-        },
-    );
-    field.setWeights(theta);
+    await IO.train(samples.map(sample => sample.input), samples.map(sample => sample.velocity), field, {
+        label: `Training on ${name}`,
+        progress,
+        check, // stops the fit
+        epochs: 5000,
+        batch: 32,
+        optimizer: OPTIMIZERS.ADAMW({learningRate: 0.005}),
+        continuationEvery: 50, // short steps, the page must answer to the selector while it trains
+    });
 
     // Cache the Euler trajectories so the slider can move forwards and backwards.
     const trajectory = [initial];
@@ -107,33 +86,23 @@ const train = async (name, id) => {
 
 let mesh = "Bunny";
 const statusLine = IO.status("", {width: "auto"});
-const trained = {}; // the finished fits
-let request = 0;
-const selectMesh = async name => {
-    const id = ++request;
-    mesh = name;
-    try {
-        if (!trained[name]) {
-            await statusLine.busy(`Preparing ${name}, the page freezes for a while...`);
-            if (id !== request) return; // another mesh was selected meanwhile
-            const result = await train(name, id);
-            if (id !== request) return;
-            trained[name] = result;
-        }
-        current = trained[name];
+const fits = IO.lazy(train, {
+    status: statusLine,
+    cancel: true, // only the selected mesh trains
+    message: name => `Preparing ${name}, the page freezes for a while...`,
+    show: (next, name) => {
+        current = next;
         plot.update(current.targets, {color: [0.4, 0.4, 0.4]});
         showTime(time);
-        statusLine.set(`${mesh}: trained, move the slider`);
-    } catch (error) {
-        if (id === request) statusLine.error(error);
-    }
-};
+        return `${name}: trained, move the slider`;
+    },
+});
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: selectMesh}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: fits.select}),
     statusLine,
     plot,
     IO.slider("t:", {min: 0, max: 1, step: 1 / steps, value: 0, onChange: showTime}),
 );
-selectMesh(mesh);
+fits.select(mesh);
 ui;

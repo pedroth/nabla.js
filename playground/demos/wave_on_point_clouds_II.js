@@ -1,17 +1,5 @@
 const {vec, smat} = NMath;
-const {normalizeVectors, rescale, heatColor, distance} = Utils;
-
-// name -> file of each mesh
-const MESHES = {
-    "Pretzel": "/assets/pretzel.obj",
-    "Double torus": "/assets/2torus.obj",
-    "Bunny": "/assets/bunny.obj",
-    "Spot": "/assets/spot.obj",
-    "Rocker": "/assets/rocker.obj",
-    "Bob": "/assets/bob.obj",
-    "Pelvis": "/assets/pelvis.obj",
-    "Tiger": "/assets/tiger.obj",
-};
+const {rescale, heatColor, distance} = Utils;
 
 // The wave equation x'' = -L x, with L the graph Laplacian, as a system: x' = v, v' = -L x
 const DT = 0.06; // fixed time step
@@ -88,12 +76,9 @@ let mesh = "Bunny";
 let method = SYMPLECTIC;
 let sourceRatio = 0; // position of the source in the vertex list, from 0 to 1, valid for every mesh
 const statusLine = IO.status("", {width: 1000});
-const shapes = {}; // the loaded meshes and their graphs
 
 const loadShape = async name => {
-    const {vertices, faces} = await IO.loadMesh(MESHES[name]);
-    const pts = normalizeVectors(vertices.map(vertex => vec(...vertex)), {zUp: true});
-    const points = pts.map(point => point.toArray());
+    const {vectors: pts, points, faces} = await IO.loadShape(name);
     const start = performance.now();
     const graph = Graph.knn(pts, 4, distance);
     const sigma = 0.05;
@@ -113,8 +98,7 @@ const computeModes = shape => {
     console.log(`${shape.name}: ${eigenvalues.length} eigenvectors in ${Math.round(performance.now() - start)} ms`);
 };
 
-shapes[mesh] = await loadShape(mesh);
-let shape = shapes[mesh]; // the mesh in the plots
+let shape = await loadShape(mesh); // the mesh in the plots
 let simulation;
 let simLoop = null;
 let step = 0;
@@ -179,34 +163,32 @@ const pauseSimulation = () => {
     report("paused");
 };
 
-// A mesh is loaded, and its eigenvectors computed, the first time they are needed.
-let request = 0;
-const select = async () => {
-    const id = ++request;
-    const name = mesh;
-    stopSimulation();
-    try {
-        if (!shapes[name]) {
-            await statusLine.busy(`Loading ${name}...`);
-            shapes[name] ??= await loadShape(name);
-        }
-        if (id !== request) return; // something else was selected meanwhile
-        if (method === SPECTRAL && !shapes[name].modes) {
-            await statusLine.busy(`Computing ${MODES} eigenvectors of the graph Laplacian, the page freezes for a while...`);
-            if (id !== request) return;
-            computeModes(shapes[name]);
-        }
-        shape = shapes[name];
-        resetSimulation();
-    } catch (error) {
-        if (id === request) statusLine.error(error);
+// A mesh is loaded, and its eigenvectors computed, the first time they are needed. Selecting stops the simulation.
+const meshes = {};
+const prepared = IO.lazy(async ([name, method], progress) => {
+    const shape = await (meshes[name] ??= loadShape(name));
+    if (method === SPECTRAL && !shape.modes) {
+        await progress(`Computing ${MODES} eigenvectors of the graph Laplacian, the page freezes for a while...`);
+        computeModes(shape);
     }
-};
+    return shape;
+}, {
+    status: statusLine,
+    message: ([name]) => `Loading ${name}...`,
+    hide: () => stopSimulation(),
+    show: next => {
+        shape = next;
+        resetSimulation();
+    },
+});
+meshes[mesh] = shape;
+prepared.set([mesh, method], shape);
+const select = () => prepared.select([mesh, method]);
 
 report(`source vertex ${sourceVertex()}, press Start`);
 
 const ui = IO.UI(
-    IO.select("Mesh:", Object.keys(MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
+    IO.select("Mesh:", Object.keys(IO.MESHES), {value: mesh, onChange: name => { mesh = name; select(); }}),
     IO.select("Integrator:", Object.keys(methods), {
         value: method,
         onChange: name => { method = name; select(); },
