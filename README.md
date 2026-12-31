@@ -8,7 +8,7 @@ The focus is on clarity, correctness, and educational value rather than performa
 
 [![Some of the nabla.js demos](assets/promo.webp)](assets/promo.mp4)
 
-[Watch the video in full quality](assets/promo.mp4) (47 s, no sound).
+[Watch the video in full quality](assets/promo.mp4) (61 s, no sound).
 
 # nabla.js src/
 - [x] Pairs (products)
