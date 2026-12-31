@@ -6,6 +6,10 @@ The purpose is to make a bug-free, concise, no dependencies, clear implementatio
 
 The focus is on clarity, correctness, and educational value rather than performance. Although performance is considered, it is secondary to the educational goals.
 
+[![Some of the nabla.js demos](assets/promo.webp)](assets/promo.mp4)
+
+[Watch the video in full quality](assets/promo.mp4) (47 s, no sound).
+
 # nabla.js src/
 - [x] Pairs (products)
 - [x] Either (co-products)
