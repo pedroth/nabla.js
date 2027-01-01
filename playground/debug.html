@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Benchmark: M1 * (M2 * (M3 * x))</title>
+    <style>
+        body { font-family: monospace; padding: 1rem; }
+        table { border-collapse: collapse; margin-bottom: 1.5rem; }
+        th, td { border: 1px solid #999; padding: 4px 10px; text-align: right; }
+        th:first-child, td:first-child { text-align: left; }
+    </style>
+</head>
+
+<body>
+    <h2>y = M1 * (M2 * (M3 * x))</h2>
+    <p id="status">Running...</p>
+    <div id="results"></div>
+</body>
+<script type="module">
+    import * as Nabla from "../src/index.js";
+    const { NMath, Symbolic } = Nabla;
+    const { real, vec, covec, compile } = Symbolic;
+
+    const SIZES = [3, 4, 8, 16, 32]; // n x n matrices
+    const ROUNDS = 15;
+    const WARMUP_ROUNDS = 3;
+
+    const randomArray = n => Array.from({ length: n }, () => 2 * Math.random() - 1);
+    const nextFrame = () => new Promise(resolve => setTimeout(resolve, 0));
+    const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+    const timed = fn => {
+        const start = performance.now();
+        const value = fn();
+        return { value, ms: performance.now() - start };
+    };
+
+    // ========== Plain JS matrix operations (row-major Float64Array) ==========
+
+    function matVec(M, x, n) {
+        const y = new Array(n);
+        for (let i = 0; i < n; i++) {
+            let sum = 0;
+            for (let j = 0; j < n; j++) sum += M[i * n + j] * x[j];
+            y[i] = sum;
+        }
+        return y;
+    }
+
+    function matMat(A, B, n) {
+        const C = new Float64Array(n * n);
+        for (let i = 0; i < n; i++)
+            for (let k = 0; k < n; k++)
+                for (let j = 0; j < n; j++) C[i * n + j] += A[i * n + k] * B[k * n + j];
+        return C;
+    }
+
+    // ========== Symbolic ==========
+
+    const symbolicMatrix = (M, n) =>
+        vec(...Array.from({ length: n }, (_, i) => covec(...Array.from({ length: n }, (_, j) => real(M[i * n + j])))));
+
+    // ========== Contenders ==========
+
+    // each contender is { name, run: input => output, isNMath?, setupMs }
+    function buildContenders(n) {
+        const [M1, M2, M3] = [1, 2, 3].map(() => Float64Array.from(randomArray(n * n)));
+        const [N1, N2, N3] = [M1, M2, M3].map(M => NMath.mat(Array.from(M), [n, n]));
+
+        const x = Symbolic.vectorVar("x", n);
+        const argNames = x.components.map(c => c.name); // keeps x_2 before x_10
+        const expression = symbolicMatrix(M1, n).prod(symbolicMatrix(M2, n).prod(symbolicMatrix(M3, n).prod(x)));
+
+        const compiled = timed(() => compile(expression, { argNames }));
+        const simplified = timed(() => compile(expression.simplify(), { argNames }));
+        const nmathFused = timed(() => N1.prod(N2).prod(N3));
+        const inlineFused = timed(() => matMat(matMat(M1, M2, n), M3, n));
+
+        return [
+            { name: "NMath: M1(M2(M3 x))", isNMath: true, setupMs: 0, run: v => N1.prodVec(N2.prodVec(N3.prodVec(v))) },
+            { name: "NMath: M123 x", isNMath: true, setupMs: nmathFused.ms, run: v => nmathFused.value.prodVec(v) },
+            { name: "Symbolic compiled", setupMs: compiled.ms, run: compiled.value },
+            { name: "Symbolic simplified + compiled", setupMs: simplified.ms, run: simplified.value },
+            { name: "Inline JS: M1(M2(M3 x))", setupMs: 0, run: v => matVec(M1, matVec(M2, matVec(M3, v, n), n), n) },
+            { name: "Inline JS: M123 x", setupMs: inlineFused.ms, run: v => matVec(inlineFused.value, v, n) },
+        ];
+    }
+
+    // ========== Benchmark ==========
+
+    // all contenders must agree on the same input
+    function maxError(contenders, n) {
+        const x = randomArray(n);
+        const outputs = contenders.map(c => c.isNMath ? c.run(NMath.vec.fromArray(x)).toArray() : c.run(x));
+        return Math.max(...outputs.flatMap(y => y.map((value, i) => Math.abs(value - outputs[0][i]))));
+    }
+
+    let sink = 0; // consumes the results, so the engine cannot skip the work
+
+    async function benchmark(n) {
+        const contenders = buildContenders(n);
+        const error = maxError(contenders, n);
+        const batchSize = Math.round(Math.min(20000, Math.max(2000, 4e6 / (n * n))));
+        const samples = contenders.map(() => []);
+
+        for (let round = -WARMUP_ROUNDS; round < ROUNDS; round++) {
+            // fresh random vectors every round, created outside of the timed region
+            const arrays = Array.from({ length: batchSize }, () => randomArray(n));
+            const nmathVectors = arrays.map(a => NMath.vec.fromArray(a));
+
+            for (let k = 0; k < contenders.length; k++) {
+                const index = (k + round + WARMUP_ROUNDS) % contenders.length; // rotate the order
+                const { run, isNMath } = contenders[index];
+                const inputs = isNMath ? nmathVectors : arrays;
+                const start = performance.now();
+                for (let i = 0; i < batchSize; i++) {
+                    const y = run(inputs[i]);
+                    sink += isNMath ? y.components[0] : y[0];
+                }
+                const ms = performance.now() - start;
+                if (round >= 0) samples[index].push(ms * 1e6 / batchSize);
+            }
+            await nextFrame();
+        }
+
+        return { error, rows: contenders.map((c, i) => ({ ...c, ns: median(samples[i]) })) };
+    }
+
+    // ========== Report ==========
+
+    function render(n, { error, rows }) {
+        const baseline = rows[0].ns;
+        const fastest = Math.min(...rows.map(r => r.ns));
+        const body = rows.map(({ name, ns, setupMs }) => {
+            const saved = baseline - ns;
+            const breakEven = setupMs === 0 ? "-" : saved > 0 ? Math.ceil(setupMs * 1e6 / saved).toLocaleString() : "never";
+            const cells = [name, ns.toFixed(1), `${(baseline / ns).toFixed(2)}x`, setupMs.toFixed(2), breakEven];
+            const tag = ns === fastest ? "b" : "span";
+            return `<tr>${cells.map(c => `<td><${tag}>${c}</${tag}></td>`).join("")}</tr>`;
+        }).join("");
+
+        document.getElementById("results").insertAdjacentHTML("beforeend", `
+            <h3>n = ${n} (max difference between outputs: ${error.toExponential(1)})</h3>
+            <table>
+                <tr><th>contender</th><th>ns / op</th><th>speedup vs NMath</th><th>setup ms</th><th>calls to pay off setup</th></tr>
+                ${body}
+            </table>`);
+        console.log(`n = ${n}, max error = ${error}`);
+        console.table(rows.map(({ name, ns, setupMs }) => ({ name, "ns/op": ns.toFixed(1), speedup: (baseline / ns).toFixed(2), setupMs: setupMs.toFixed(2) })));
+    }
+
+    const status = document.getElementById("status");
+    for (const n of SIZES) {
+        status.textContent = `Running n = ${n}...`;
+        await nextFrame();
+        render(n, await benchmark(n));
+    }
+    status.textContent = `Done. Median of ${ROUNDS} rounds, lower ns/op is better. (sink: ${sink.toFixed(1)})`;
+</script>
+
+</html>

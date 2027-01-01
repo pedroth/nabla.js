@@ -1,9 +1,270 @@
-<html>
-  <head>
-    <meta
-      http-equiv="refresh"
-      content="0; URL=https://pedroth.github.io/nabla.js/docs/"
-    />
-  </head>
-  <body></body>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>∇ nabla.js</title>
+    <link rel="stylesheet" href="index.css">
+    <style>
+        body {
+            margin: 0;
+            font-family: system-ui, Arial, Helvetica, sans-serif;
+            background: var(--background-color);
+            color: var(--text-color);
+        }
+
+        header {
+            max-width: 820px;
+            margin: 48px auto 32px auto;
+            background: #181a1b;
+            border-radius: 18px;
+            box-shadow: 0 4px 32px #0008;
+            padding: 40px 32px 32px 32px;
+            text-align: center;
+            border: 2px solid var(--primary-color);
+        }
+
+        header h1 {
+            font-size: 3rem;
+            letter-spacing: 2px;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+
+        header p {
+            font-size: 1.25rem;
+            color: var(--text-color);
+            margin-bottom: 1.5rem;
+        }
+
+        nav {
+            margin-top: 12px;
+        }
+
+        nav a {
+            margin: 0 12px;
+            text-decoration: none;
+            color: var(--primary-color);
+            font-weight: bold;
+            font-size: 1.1rem;
+            padding: 8px 20px;
+            border-radius: 6px;
+            background: #222b;
+            transition: background 0.2s, color 0.2s;
+            border: 1.5px solid var(--primary-color);
+            box-shadow: 0 1px 6px #0002;
+        }
+
+        nav a:hover {
+            color: var(--secondary-color);
+            background: #222e;
+            border-color: var(--secondary-color);
+        }
+
+        main {
+            max-width: 820px;
+            margin: 0 auto 48px auto;
+            background: #181a1b;
+            border-radius: 18px;
+            box-shadow: 0 4px 32px #0008;
+            padding: 40px 32px 32px 32px;
+        }
+
+        .summary {
+            margin-bottom: 48px;
+            text-align: center;
+        }
+
+        .summary h2 {
+            color: var(--primary-color);
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .summary p {
+            color: var(--text-color);
+            font-size: 1.15rem;
+            line-height: 1.7;
+            margin: 0 auto;
+            max-width: 600px;
+        }
+
+        .playground-gallery h2 {
+            color: var(--secondary-color);
+            text-align: center;
+            font-size: 1.6rem;
+            margin-bottom: 1.2rem;
+        }
+
+        .playground-gallery .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 28px;
+            margin-top: 16px;
+        }
+
+        .playground-gallery a {
+            display: block;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #222b;
+            box-shadow: 0 2px 12px #0004;
+            transition: transform 0.18s, box-shadow 0.18s, border 0.18s;
+            border: 2px solid transparent;
+            text-decoration: none;
+            color: var(--text-color);
+            padding: 18px 16px;
+            text-align: center;
+            font-size: 1.1rem;
+        }
+
+        .playground-gallery video,
+        .playground-gallery img {
+            display: block;
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            object-fit: contain;
+            background: #000;
+            border-radius: 6px;
+            margin-bottom: 12px;
+        }
+
+        .playground-gallery a:hover {
+            transform: translateY(-6px) scale(1.04);
+            box-shadow: 0 8px 32px var(--primary-color), 0 2px 12px #0006;
+            border: 2px solid var(--primary-color);
+        }
+
+        footer {
+            max-width: 820px;
+            margin: 0 auto 32px auto;
+            text-align: center;
+            color: var(--text-color);
+            opacity: 0.6;
+            font-size: 0.95rem;
+        }
+
+        @media (max-width: 900px) {
+
+            header,
+            main {
+                max-width: 98vw;
+                padding: 18px 4vw;
+            }
+
+            .playground-gallery .grid {
+                gap: 16px;
+            }
+        }
+
+        @media (max-width: 600px) {
+
+            header,
+            main {
+                padding: 10px 2vw;
+            }
+
+            header h1 {
+                font-size: 2rem;
+            }
+
+            .summary h2,
+            .playground-gallery h2 {
+                font-size: 1.2rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <h1>∇ nabla.js</h1>
+        <p>
+            Mathematical & Computer Science reference implementation, of various algorithms and concepts.
+        </p>
+        <nav>
+            <a href="https://github.com/pedroth/nabla.js" target="_blank">GitHub Repo</a>
+            <a href="playground/">Playground</a>
+        </nav>
+    </header>
+
+    <main>
+        <section class="summary">
+            <h2>About nabla.js</h2>
+            <p>
+                A Mathematics and Computer Science educational library.
+
+                The purpose is to make a bug-free, concise, no dependencies, clear implementation of
+                mathematical/computer science concepts.
+            </p>
+        </section>
+
+        <section class="playground-gallery">
+            <h2>Explore Examples</h2>
+            <div class="grid">
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <hr>
+        <p id="footer-text"></p>
+    </footer>
+</body>
+<script type="module">
+
+    const isGithub = window.location.host === "pedroth.github.io";
+    const SOURCE = isGithub ? "/nabla.js" : "";
+
+    const { DOM } = await import(SOURCE + "/io/index.js")
+
+    const grid = document.querySelector('.playground-gallery .grid');
+
+    // Videos are only downloaded and played while their card is on screen
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const videoObserver = new IntersectionObserver(entries => {
+        entries.forEach(({ target: video, isIntersecting }) => {
+            if (!isIntersecting) return video.pause();
+            if (reducedMotion) video.preload = "metadata"; // just the first frame
+            else video.play().catch(() => { }); // autoplay can be blocked, the card still works as a link
+        });
+    }, { rootMargin: "100px" });
+
+    const createVideo = src => {
+        const video = document.createElement('video');
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = "none";
+        video.src = SOURCE + src;
+        videoObserver.observe(video);
+        return video;
+    };
+
+    const createImage = src => {
+        const image = document.createElement('img');
+        image.loading = "lazy";
+        image.alt = ""; // decorative, the card title follows
+        image.src = SOURCE + src;
+        return image;
+    };
+
+    const createMedia = src => src.endsWith(".mp4") ? createVideo(src) : createImage(src);
+
+    fetch(SOURCE + '/playground/examples.json', { cache: 'no-cache' })
+        .then(response => response.json())
+        .then(examples => {
+            examples.forEach((example, index) => {
+                const a = document.createElement('a');
+                a.href = `playground/#example=${index}`;
+                if (example.media) a.appendChild(createMedia(example.media));
+                a.append(example.title || `Example ${index}`);
+                grid.appendChild(a);
+            });
+        })
+        .catch(error => console.error('Error loading examples:', error));
+    DOM.ofId("footer-text").map(dom => dom.inner(`© ${new Date().getFullYear()} Pedroth`));
+</script>
+
 </html>

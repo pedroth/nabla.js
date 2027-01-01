@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>∇.js playground</title>
+    <link rel="stylesheet" href="../index.css">
+    <style>
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .cell-loading::after {
+            content: "";
+            display: inline-block;
+            width: 0.9em;
+            height: 0.9em;
+            border: 2px solid currentColor;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            vertical-align: middle;
+            margin-left: 0.5em;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root">
+        <!-- Elements to be injected here -->
+    </div>
+</body>
+<script src="./vs-monaco/package/min/vs/loader.js"></script>
+<script type="module">
+    const isGithub = window.location.host === "pedroth.github.io";
+    const SOURCE = isGithub ? "/nabla.js" : "";
+
+
+    const { DOM, useState, debounce, svg, codeEval, NablaStorage, parseCells } = await import(SOURCE + "/io/index.js")
+
+    //========================================================================================
+    /*                                                                                      *
+     *                                         UTILS                                        *
+     *                                                                                      */
+    //========================================================================================
+
+    function saveToLocalStorage() {
+        NablaStorage.setItem("AppState", AppState.cells.map(x => x.serialize()))
+    }
+
+    const monacoReady = new Promise(resolve => {
+        require.config({ paths: { vs: `${SOURCE}/playground/vs-monaco/package/min/vs` } });
+        require(["vs/editor/editor.main"], () => resolve(window.monaco));
+    });
+
+
+    //========================================================================================
+    /*                                                                                      *
+     *                                          UI                                          *
+     *                                                                                      */
+    //========================================================================================
+
+    function getCellIndex(cell) {
+        return AppState.cells.indexOf(cell) + 1;
+    }
+
+    function refreshCellNumbers() {
+        AppState.cells.forEach((c, i) => {
+            const el = DOM.ofId(c.id).map(e => {
+                const numEl = e.element.querySelector('.cell-number');
+                if (numEl) numEl.textContent = `[${i + 1}]`;
+            })
+        });
+    }
+
+    function delCell(cell) {
+        const { getCellState, setCellState } = cell;
+        const { id, input } = getCellState();
+        cell.editor?.dispose();
+        AppState.cellsContainer.element.removeChild(document.getElementById(id));
+        AppState.cells = AppState.cells.filter(p => p.id !== id);
+        refreshCellNumbers();
+    }
+
+    async function evalCell(cell) {
+        const { getCellState, setCellState } = cell;
+        const code = AppState.cells
+            .slice(0, getCellIndex(cell))
+            .map(c => c.getCellState().input)
+            .join("\n");
+        if (getCellState().codeHash === code) return;
+        setCellState(() => ({ loading: true }));
+        await new Promise(r => setTimeout(r, 0)); // yield to browser for repaint
+        try {
+            const result = await codeEval(code);
+            setCellState(() => ({ output: result, codeHash: code }));
+        } finally {
+            setCellState(() => ({ loading: false }));
+        }
+    }
+
+    function cellInput(cell) {
+        const { getCellState, setCellState, onCellStateChange } = cell;
+        const inputDOM = DOM.of("div").addClass("cell-input");
+        const save = debounce(value => {
+            setCellState(() => ({ input: value }));
+            saveToLocalStorage();
+        });
+        monacoReady.then(monaco => {
+            const editor = monaco.editor.create(inputDOM.element, {
+                value: getCellState().input,
+                language: "javascript",
+                theme: "vs-dark",
+                minimap: { enabled: false },
+                scrollBeyondLastLine: false,
+                automaticLayout: true,
+                lineNumbers: "off",
+                folding: false,
+                tabSize: 2,
+                fontSize: 16,
+                padding: { top: 12, bottom: 12 },
+                overviewRulerLanes: 0,
+                scrollbar: { alwaysConsumeMouseWheel: false, vertical: "hidden", horizontal: "auto" },
+            });
+            cell.editor = editor;
+            // On a click Monaco focuses its hidden textarea, still at the old cursor position: the browser scrolls
+            // the page to it (the top of the cell for a tall cell) and the click lands on another line.
+            const textArea = inputDOM.element.querySelector("textarea");
+            if (textArea) {
+                const focus = textArea.focus.bind(textArea);
+                textArea.focus = options => focus({ ...options, preventScroll: true });
+            }
+            const updateHeight = () => {
+                const height = Math.max(editor.getContentHeight(), 48);
+                inputDOM.element.style.height = `${height}px`;
+                editor.layout();
+            };
+            editor.onDidContentSizeChange(updateHeight);
+            updateHeight();
+            editor.onDidChangeModelContent(() => save(editor.getValue()));
+            editor.addAction({
+                id: "nabla.run-cell",
+                label: "Run cell",
+                keybindings: [monaco.KeyMod.Shift | monaco.KeyCode.Enter],
+                run: () => {
+                    setCellState(() => ({ input: editor.getValue() }));
+                    evalCell(cell);
+                    saveToLocalStorage();
+                }
+            });
+            editor.addAction({
+                id: "nabla.add-cell",
+                label: "Add cell",
+                keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
+                run: () => {
+                    addCell();
+                    saveToLocalStorage();
+                }
+            });
+        });
+        onCellStateChange(({ input }) => {
+            if (cell.editor && cell.editor.getValue() !== input && !cell.editor.hasTextFocus()) {
+                cell.editor.setValue(input);
+            }
+        });
+        return inputDOM;
+    }
+
+    function cellOutput(cell) {
+        const { onCellStateChange, getCellState } = cell;
+        const { output } = getCellState(); // initial state
+        const outputDOM = DOM.of("pre").addClass("cell-output").inner(output);
+        onCellStateChange(({ output, loading }) => {
+            if (loading) {
+                outputDOM.inner("Evaluating");
+                outputDOM.map(el => el.classList.add("cell-loading"));
+            } else {
+                outputDOM.map(el => el.classList.remove("cell-loading"));
+                outputDOM.inner(output);
+            }
+        })
+        return outputDOM;
+    }
+
+    function delBtn(cell) {
+        return DOM.of("button")
+            .attr("title", "delete cell")
+            .addClass("iconBtn")
+            .style(`color:var(--secondary-color)`)
+            .inner(svg(`${SOURCE}/assets/garbage.svg`))
+            .event("click", () => { delCell(cell); saveToLocalStorage() });
+    }
+
+    function runBtn(cell) {
+        return DOM.of("button")
+            .attr("title", "run cell (shift+enter)")
+            .addClass("iconBtn")
+            .style(`color:var(--tertiary-color)`)
+            .inner(svg(`${SOURCE}/assets/play.svg`))
+            .event("click", () => { evalCell(cell); saveToLocalStorage() });
+    }
+
+    function renderCell(cell) {
+        const idx = getCellIndex(cell);
+        const ans = DOM.of("div")
+            .attr("id", cell.id)
+            .addClass("cell")
+            .appendChild(
+                DOM.of("div")
+                    .addClass("cell-header")
+                    .appendChild(
+                        DOM.of("span")
+                            .addClass("cell-number")
+                            .inner(`[${idx}]`),
+                        DOM.of("div")
+                            .addClass("cell-toolbar")
+                            .appendChild(
+                                runBtn(cell),
+                                delBtn(cell)
+                            )
+                    ),
+                cellInput(cell),
+                cellOutput(cell)
+            );
+
+        return ans;
+    }
+
+    function renderCells() {
+        const cells = AppState.cells;
+        return cells.map(cell => renderCell(cell));
+    }
+
+    function addCell() {
+        const newCell = cell(crypto.randomUUID());
+        AppState.cells.push(newCell);
+        AppState.cellsContainer.appendChild(renderCell(newCell));
+    }
+
+    function addCellBtn() {
+        window.addEventListener("keydown", (e) => {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                e.preventDefault();
+                addCell();
+                saveToLocalStorage();
+            }
+        })
+        return DOM.of("button")
+            .attr("title", "add new cell (ctrl+enter)")
+            .addClass("add-cell-btn")
+            .event("click", () => { addCell(); saveToLocalStorage(); })
+            .appendChild(
+                DOM.of("span").inner(svg(`${SOURCE}/assets/plus.svg`)),
+                DOM.of("span").inner(" Add cell")
+            )
+    }
+
+    function main() {
+        const container = DOM.of("main");
+        const cellsContainer = DOM.of("div")
+            .addClass("cells-container")
+            .appendChild(...renderCells());
+        AppState.cellsContainer = cellsContainer;
+        return container
+            .appendChild(
+                cellsContainer,
+                DOM.of("div")
+                    .style("padding-top: 0.75rem")
+                    .appendChild(
+                        addCellBtn()
+                    )
+            )
+    }
+
+    function footer() {
+        return DOM.of("footer")
+            .appendChild(
+                DOM.of("hr"),
+                DOM.of("p")
+                    .addClass("center")
+                    .inner(`© ${new Date().getFullYear()} Pedroth`)
+            )
+    }
+
+    function getPermaLink() {
+        const url = window.location.href;
+        const baseUrl = url.split("#")[0];
+        const cellsData = AppState.cells.map(c => {
+            const { input } = c.getCellState();
+            return { input };
+        });
+        const encoded = encodeURIComponent(JSON.stringify(cellsData));
+        return `${baseUrl}#data=${encoded}`;
+    }
+
+    function header() {
+        return DOM.of("header")
+            .appendChild(
+                DOM.of("div")
+                    .addClass("playground-header")
+                    .appendChild(
+                        DOM.of("h1")
+                            .appendChild(
+                                DOM.of("a")
+                                    .attr("href", "https://github.com/pedroth/nabla.js")
+                                    .attr("target", "_blank")
+                                    .inner("∇ nabla.js")
+                            ),
+                        DOM.of("button")
+                            .addClass("share-btn")
+                            .attr("title", "Share permalink")
+                            .event("click", () => {
+                                const link = getPermaLink();
+                                navigator.clipboard.writeText(link).then(() => {
+                                    alert("Permalink copied to clipboard!");
+                                });
+                            })
+                            .appendChild(
+                                DOM.of("span").inner(svg(`${SOURCE}/assets/share.svg`, "width: 1rem; vertical-align: middle;")),
+                                DOM.of("span").inner(" Share")
+                            )
+                    ),
+                DOM.of("hr")
+            )
+    }
+
+    function renderUI() {
+        return DOM.ofId("root")
+            .map(root =>
+                root.appendChild(header())
+                    .appendChild(main())
+                    .appendChild(footer())
+                    .addClass("loaded")
+            )
+            .orElse(() => DOM.of("div"));
+    }
+
+    function deserializeCell(json) {
+        const { id, input, output } = json;
+        const c = cell(id);
+        c.setCellState(() => ({ input, output }));
+        return c;
+    }
+
+    function cell(id) {
+        const [getCellState, setCellState, onCellStateChange] = useState({ id, input: "", output: "", loading: false })
+        const ans = {
+            id,
+            getCellState,
+            setCellState,
+            onCellStateChange,
+            serialize: () => {
+                const { id, input, output } = getCellState();
+                return { id, input, output };
+            }
+        };
+        return ans;
+    }
+
+    //========================================================================================
+    /*                                                                                      *
+     *                                         MAIN                                         *
+     *                                                                                      */
+    //========================================================================================
+
+
+    function getLocalStorageCells() {
+        const cells = (NablaStorage.getItem("AppState") ?? []).map(x => deserializeCell(x));
+        return cells;
+    }
+
+    async function getExampleCells() {
+        const hash = window.location.hash;
+        const match = hash.match(/example=(\d+)/);
+        if (!match) return null;
+        const exampleIndex = parseInt(match[1], 10);
+        try {
+            const examplesRes = await fetch(SOURCE + '/playground/examples.json', { cache: 'no-cache' });
+            const examples = await examplesRes.json();
+            const example = examples[exampleIndex];
+            const testRes = await fetch(SOURCE + example.path, { cache: 'no-cache' });
+            if (!testRes.ok) throw new Error(`${example.path}: ${testRes.status}`);
+            return parseCells(await testRes.text()).map(input => {
+                const c = cell(crypto.randomUUID());
+                c.setCellState(() => ({ input }));
+                return c;
+            });
+        } catch (e) {
+            console.error('Error loading example:', e);
+            return null;
+        }
+    }
+
+    function removeHashFromURL() {
+        const url = window.location.href;
+        if (url.includes("#")) {
+            const newUrl = url.split("#")[0];
+            window.history.replaceState({}, document.title, newUrl);
+        }
+    }
+
+    function getURLData() {
+        const url = window.location.href;
+        const split = url.split("#data=");
+        if (split.length <= 1) return undefined;
+        return JSON.parse(decodeURIComponent(split[1]))
+            .map(({ input }) => {
+                const c = cell(crypto.randomUUID());
+                c.setCellState(() => ({ input: input || "" }));
+                return c;
+            });
+    }
+
+    let AppState = { cells: [], cellsContainer: undefined };
+    (async () => {
+        const exampleCells = await getExampleCells();
+        const urlCellsData = getURLData();
+        const localStorageCells = getLocalStorageCells();
+
+        AppState = { cells: urlCellsData ?? exampleCells ?? localStorageCells, cellsContainer: undefined }
+        renderUI();
+        removeHashFromURL();
+    })();
+</script>
+
+</html>
